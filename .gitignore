@@ -1,0 +1,30 @@
+# Go
+bin/
+*.exe
+*.test
+*.out
+coverage.html
+coverage.out
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Secrets / local config
+*.env
+.env.*
+!.env.example
+
+# Test artifacts
+/tmp/
+
+# Docs / plans (internal tooling)
+docs/superpowers/
