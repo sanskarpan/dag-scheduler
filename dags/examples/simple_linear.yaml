@@ -1,0 +1,13 @@
+dag_id: simple_linear
+description: "Simple A->B->C linear DAG"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tasks:
+  - task_id: a
+    operator: noop
+  - task_id: b
+    operator: noop
+    depends_on: [a]
+  - task_id: c
+    operator: noop
+    depends_on: [b]
