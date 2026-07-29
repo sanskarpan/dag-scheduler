@@ -1,0 +1,26 @@
+dag_id: retry_storm
+description: "Three independent tasks each with retry budgets — demonstrates retry backoff behaviour"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+default_args:
+  retries: 3
+  retry_delay: "10s"
+  retry_backoff: true
+  retry_backoff_max: "60s"
+tasks:
+  - task_id: flaky_extract
+    operator: shell
+    config:
+      command: "exit 0"
+
+  - task_id: flaky_transform
+    operator: shell
+    config:
+      command: "exit 0"
+    depends_on: [flaky_extract]
+
+  - task_id: flaky_load
+    operator: shell
+    config:
+      command: "exit 0"
+    depends_on: [flaky_transform]
