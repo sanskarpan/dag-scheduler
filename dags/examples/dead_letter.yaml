@@ -1,0 +1,17 @@
+dag_id: dead_letter
+description: "Task that always fails and exhausts retries — ends up in the dead letter queue"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+default_args:
+  retries: 1
+  retry_delay: "5s"
+tasks:
+  - task_id: always_fails
+    operator: shell
+    config:
+      command: "exit 1"
+
+  - task_id: never_reached
+    operator: noop
+    depends_on: [always_fails]
+    trigger_rule: all_success
