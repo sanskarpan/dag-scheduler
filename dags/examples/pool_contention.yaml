@@ -1,0 +1,28 @@
+dag_id: pool_contention
+description: "Six tasks competing for a pool with only 2 slots — demonstrates pool-based concurrency control"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tasks:
+  - task_id: t1
+    operator: noop
+    pool: narrow_pool
+
+  - task_id: t2
+    operator: noop
+    pool: narrow_pool
+
+  - task_id: t3
+    operator: noop
+    pool: narrow_pool
+
+  - task_id: t4
+    operator: noop
+    pool: narrow_pool
+
+  - task_id: t5
+    operator: noop
+    pool: narrow_pool
+
+  - task_id: t6
+    operator: noop
+    pool: narrow_pool
