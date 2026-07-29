@@ -1,0 +1,24 @@
+dag_id: fan_out_fan_in
+description: "Fan-out from a single source into 3 parallel workers, then fan-in to a single aggregator"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tasks:
+  - task_id: source
+    operator: noop
+
+  - task_id: worker_1
+    operator: noop
+    depends_on: [source]
+
+  - task_id: worker_2
+    operator: noop
+    depends_on: [source]
+
+  - task_id: worker_3
+    operator: noop
+    depends_on: [source]
+
+  - task_id: aggregator
+    operator: noop
+    depends_on: [worker_1, worker_2, worker_3]
+    trigger_rule: all_success
