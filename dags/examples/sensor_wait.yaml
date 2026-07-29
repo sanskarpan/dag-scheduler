@@ -1,0 +1,19 @@
+dag_id: sensor_wait
+description: "Sensor task polls until a condition is met, then downstream tasks run"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tasks:
+  - task_id: wait_for_file
+    operator: sensor
+    config:
+      poke_interval: 5s
+      timeout: 60s
+      mode: reschedule
+
+  - task_id: process_file
+    operator: noop
+    depends_on: [wait_for_file]
+
+  - task_id: notify
+    operator: noop
+    depends_on: [process_file]

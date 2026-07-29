@@ -1,0 +1,37 @@
+dag_id: etl_pipeline
+description: "Demo ETL: extract, transform, load, notify"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+max_active_runs: 3
+max_active_tasks: 8
+default_args:
+  retries: 2
+  retry_delay: "5s"
+  retry_backoff: true
+  retry_backoff_max: "30s"
+  pool: "default"
+tasks:
+  - task_id: extract_data
+    operator: noop
+
+  - task_id: transform
+    operator: noop
+    depends_on: [extract_data]
+
+  - task_id: quality_check
+    operator: noop
+    depends_on: [transform]
+
+  - task_id: load_prod
+    operator: noop
+    depends_on: [quality_check]
+
+  - task_id: notify
+    operator: noop
+    depends_on: [load_prod]
+    trigger_rule: none_failed_min_one_success
+
+  - task_id: cleanup
+    operator: noop
+    depends_on: [notify]
+    trigger_rule: all_done

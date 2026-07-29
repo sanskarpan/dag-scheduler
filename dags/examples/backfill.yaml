@@ -1,0 +1,19 @@
+dag_id: backfill
+description: "Backfill scenario: reprocess historical data across multiple date partitions"
+start_date: "2026-01-01T00:00:00Z"
+schedule: "@daily"
+tasks:
+  - task_id: extract
+    operator: noop
+
+  - task_id: transform
+    operator: noop
+    depends_on: [extract]
+
+  - task_id: load
+    operator: noop
+    depends_on: [transform]
+
+  - task_id: validate
+    operator: noop
+    depends_on: [load]

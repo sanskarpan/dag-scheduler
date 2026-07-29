@@ -1,0 +1,21 @@
+dag_id: worker_crash
+description: "Simulate a worker crash: short execution timeout causes task to time out and retry"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tasks:
+  - task_id: quick_setup
+    operator: noop
+
+  - task_id: long_running_task
+    operator: shell
+    depends_on: [quick_setup]
+    retries: 2
+    retry_delay: 2s
+    execution_timeout: 1s
+    config:
+      command: "sleep 10"
+
+  - task_id: recovery
+    operator: noop
+    depends_on: [long_running_task]
+    trigger_rule: all_done

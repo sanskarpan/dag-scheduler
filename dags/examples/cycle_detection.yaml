@@ -1,0 +1,21 @@
+dag_id: cycle_detection
+description: "Valid acyclic DAG used to demonstrate cycle detection tooling (no actual cycle)"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tags: [demo, validation]
+tasks:
+  - task_id: start
+    operator: noop
+
+  - task_id: middle_a
+    operator: noop
+    depends_on: [start]
+
+  - task_id: middle_b
+    operator: noop
+    depends_on: [start]
+
+  - task_id: end
+    operator: noop
+    depends_on: [middle_a, middle_b]
+    trigger_rule: all_success

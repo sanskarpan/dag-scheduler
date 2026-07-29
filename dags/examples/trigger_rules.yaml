@@ -1,0 +1,27 @@
+dag_id: trigger_rules
+description: "Demo all trigger rules"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tasks:
+  - task_id: source_success
+    operator: noop
+  - task_id: source_fail
+    operator: shell
+    config:
+      command: "exit 1"
+  - task_id: all_success_task
+    operator: noop
+    depends_on: [source_success, source_fail]
+    trigger_rule: all_success
+  - task_id: all_done_task
+    operator: noop
+    depends_on: [source_success, source_fail]
+    trigger_rule: all_done
+  - task_id: one_success_task
+    operator: noop
+    depends_on: [source_success, source_fail]
+    trigger_rule: one_success
+  - task_id: none_failed_task
+    operator: noop
+    depends_on: [source_success, source_fail]
+    trigger_rule: none_failed

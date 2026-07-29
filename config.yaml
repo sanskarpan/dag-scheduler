@@ -1,0 +1,44 @@
+scheduler:
+  interval: "1s"
+  parallelism: 32
+  max_tis_per_query: 512
+  dag_dir: "./dags"
+  dag_reload_interval: "30s"
+
+executor:
+  type: "local"
+  local_workers: 8
+  lease_duration: "60s"
+  heartbeat_interval: "10s"
+
+reaper:
+  interval: "5s"
+  worker_heartbeat_timeout: "30s"
+  queued_task_timeout: "5m"
+
+retry:
+  default_retries: 3
+  default_delay: "30s"
+  default_backoff: true
+  default_backoff_max: "10m"
+
+pools:
+  default: 16
+  heavy_compute: 4
+  api_calls: 8
+
+store:
+  type: "memory"
+  path: "./data/scheduler.db"
+
+xcom:
+  max_value_bytes: 49152
+
+gateway:
+  port: 8080
+  ws_buffer: 1024
+  cors_origins:
+    - "http://localhost:5173"
+
+frontend:
+  dev_port: 5173
