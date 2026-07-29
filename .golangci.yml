@@ -1,21 +1,16 @@
-run:
-  timeout: 5m
+version: "2"
 
 linters:
   enable:
-    - errcheck
     - govet
+    - errcheck
     - staticcheck
     - unused
-    - gofmt
-
-linters-settings:
-  errcheck:
-    check-type-assertions: false
-    check-blank: false
+    - gosimple
+    - ineffassign
 
 issues:
-  exclude-rules:
-    - path: test/
-      linters:
-        - errcheck
+  exclude-dirs:
+    - vendor
+  max-issues-per-linter: 0
+  max-same-issues: 0
