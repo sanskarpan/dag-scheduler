@@ -1,0 +1,23 @@
+dag_id: upstream_failure
+description: "Demonstrates upstream_failed propagation and all_done cleanup tasks"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tasks:
+  - task_id: start
+    operator: noop
+
+  - task_id: risky_step
+    operator: shell
+    config:
+      command: "exit 1"
+    depends_on: [start]
+
+  - task_id: downstream_skipped
+    operator: noop
+    depends_on: [risky_step]
+    trigger_rule: all_success
+
+  - task_id: cleanup
+    operator: noop
+    depends_on: [risky_step]
+    trigger_rule: all_done
