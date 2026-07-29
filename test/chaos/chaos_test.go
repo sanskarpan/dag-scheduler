@@ -46,12 +46,6 @@ func newFaultStore(base store.MetadataStore) *faultStore {
 	}
 }
 
-func (f *faultStore) setError(method string, err error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.errOn[method] = err
-}
-
 func (f *faultStore) clearError(method string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -103,30 +97,6 @@ type chaosHarness struct {
 	q        *queue.TaskQueue
 	bus      *events.Bus
 	exec     *executor.LocalExecutor
-}
-
-func newChaosHarness(t *testing.T, cfg scheduler.Config) *chaosHarness {
-	t.Helper()
-	bus := events.NewBus()
-	registry := dag.NewRegistry()
-	st := store.NewMemoryStore()
-	xcomSt := xcom.NewMemoryXCom(bus)
-	pools := scheduler.NewPoolManager(map[string]int{"default": 16}, bus)
-	q := queue.NewTaskQueue(bus)
-	sched := scheduler.New(registry, st, q, pools, bus, cfg)
-
-	execCfg := executor.DefaultLocalConfig()
-	execCfg.PollInterval = 20 * time.Millisecond
-	ops := noopOnlyRegistry()
-	exec := executor.NewLocal(q, st, registry, ops, xcomSt, pools, bus, execCfg)
-
-	return &chaosHarness{st: st, registry: registry, sched: sched, pools: pools, q: q, bus: bus, exec: exec}
-}
-
-func noopOnlyRegistry() *operator.Registry {
-	r := operator.NewRegistry()
-	r.Register(&operator.NoopOperator{})
-	return r
 }
 
 // ── Test: scheduler tick survives transient store errors ───────────────────────

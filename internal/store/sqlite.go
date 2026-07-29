@@ -437,13 +437,6 @@ func nullTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339Nano)
 }
 
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 func parseOptTime(s string) *time.Time {
 	if s == "" {
 		return nil
