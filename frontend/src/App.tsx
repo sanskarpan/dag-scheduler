@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  Workflow, Map, LayoutGrid, BarChart2, Server, PlayCircle,
+  Play, Pause, RotateCcw,
+} from 'lucide-react';
 import { DagList } from './components/DagList';
 import { DagCanvas } from './components/DagCanvas';
 import { RunHistory } from './components/RunHistory';
@@ -69,7 +73,10 @@ function AppInner() {
       {/* Sidebar */}
       <div className="w-52 flex-shrink-0 border-r border-slate-700 flex flex-col">
         <div className="p-3 border-b border-slate-700">
-          <h1 className="text-sm font-bold text-sky-400 font-mono">⚡ DAG Scheduler</h1>
+          <h1 className="text-sm font-bold text-sky-400 font-mono flex items-center gap-1.5">
+            <Workflow className="w-4 h-4" />
+            DAG Scheduler
+          </h1>
         </div>
         <div className="flex-1 overflow-y-auto">
           <div className="text-[10px] font-semibold text-slate-500 px-3 pt-3 pb-1 uppercase tracking-wider">
@@ -94,7 +101,7 @@ function AppInner() {
                 view === v ? 'bg-sky-900 text-sky-200' : 'text-slate-400 hover:bg-slate-800'
               }`}
             >
-              {viewIcon(v)} {v}
+              <ViewIcon v={v} />{v}
             </button>
           ))}
         </div>
@@ -112,13 +119,13 @@ function AppInner() {
                 disabled={triggerRun.isPending}
                 className="px-3 py-1 text-xs bg-sky-700 hover:bg-sky-600 rounded disabled:opacity-50"
               >
-                ▶ Trigger Run
+                <Play className="w-3 h-3 inline mr-1" />Trigger Run
               </button>
               <button
                 onClick={() => isPaused ? unpauseDag.mutate() : pauseDag.mutate()}
                 className="px-3 py-1 text-xs bg-slate-700 hover:bg-slate-600 rounded"
               >
-                {isPaused ? '▶ Unpause' : '⏸ Pause'}
+                {isPaused ? <><Play className="w-3 h-3 inline mr-1" />Unpause</> : <><Pause className="w-3 h-3 inline mr-1" />Pause</>}
               </button>
               {selectedRun && (
                 <button
@@ -126,7 +133,7 @@ function AppInner() {
                   disabled={clearRun.isPending}
                   className="px-3 py-1 text-xs bg-amber-800 hover:bg-amber-700 rounded disabled:opacity-50"
                 >
-                  ⟳ Clear Run
+                  <RotateCcw className="w-3 h-3 inline mr-1" />Clear Run
                 </button>
               )}
             </>
@@ -159,7 +166,7 @@ function AppInner() {
             {!selectedDag && view !== 'workers' && view !== 'scenarios' && (
               <div className="flex items-center justify-center h-full text-slate-500">
                 <div className="text-center">
-                  <div className="text-5xl mb-3">⚡</div>
+                  <div className="mb-3 flex justify-center"><Workflow className="w-12 h-12 text-sky-600" /></div>
                   <div className="text-lg font-medium text-slate-400">DAG Job Scheduler</div>
                   <div className="text-sm mt-1">Select a DAG to get started</div>
                 </div>
@@ -194,14 +201,15 @@ function AppInner() {
   );
 }
 
-function viewIcon(v: View): string {
+function ViewIcon({ v }: { v: View }) {
+  const cls = 'w-3.5 h-3.5 inline mr-1.5';
   switch (v) {
-    case 'canvas': return '🗺';
-    case 'grid': return '⊞';
-    case 'gantt': return '📊';
-    case 'workers': return '👷';
-    case 'scenarios': return '🎬';
-    default: return '';
+    case 'canvas':    return <Map className={cls} />;
+    case 'grid':      return <LayoutGrid className={cls} />;
+    case 'gantt':     return <BarChart2 className={cls} />;
+    case 'workers':   return <Server className={cls} />;
+    case 'scenarios': return <PlayCircle className={cls} />;
+    default:          return null;
   }
 }
 

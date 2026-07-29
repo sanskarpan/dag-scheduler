@@ -1,5 +1,8 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { clsx } from 'clsx';
+import {
+  Terminal, Globe, Code2, Eye, GitBranch, Circle, HelpCircle,
+} from 'lucide-react';
 import type { TaskNodeData } from '../api/types';
 import { formatDuration } from '../lib/format';
 
@@ -17,9 +20,18 @@ const STATE_STYLES: Record<string, { bg: string; border: string; text: string }>
   deferred:          { bg: 'bg-violet-900',  border: 'border-violet-500',  text: 'text-violet-100' },
 };
 
-const OPERATOR_ICONS: Record<string, string> = {
-  shell: '⚙️', http: '🌐', python: '🐍', sensor: '👁️', branch: '🔀', noop: '⭕',
-};
+function OperatorIcon({ type }: { type: string }) {
+  const cls = 'w-3.5 h-3.5 flex-shrink-0';
+  switch (type) {
+    case 'shell':   return <Terminal className={cls} />;
+    case 'http':    return <Globe className={cls} />;
+    case 'python':  return <Code2 className={cls} />;
+    case 'sensor':  return <Eye className={cls} />;
+    case 'branch':  return <GitBranch className={cls} />;
+    case 'noop':    return <Circle className={cls} />;
+    default:        return <HelpCircle className={cls} />;
+  }
+}
 
 export function TaskNode({ data, selected }: NodeProps) {
   const nodeData = data as TaskNodeData;
@@ -35,7 +47,7 @@ export function TaskNode({ data, selected }: NodeProps) {
     >
       <Handle type="target" position={Position.Left} className="!bg-slate-400 !w-2 !h-2" />
       <div className="flex items-center gap-1.5 min-w-0">
-        <span className="text-sm flex-shrink-0">{OPERATOR_ICONS[nodeData.operator] ?? '❓'}</span>
+        <OperatorIcon type={nodeData.operator} />
         <span className={clsx('font-mono text-sm truncate font-medium', s.text)}>{nodeData.taskId}</span>
       </div>
       <div className="flex items-center justify-between mt-1 text-[10px]">
