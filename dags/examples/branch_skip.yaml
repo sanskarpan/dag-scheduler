@@ -1,0 +1,24 @@
+dag_id: branch_skip
+description: "Branch operator takes one path and skips the other"
+start_date: "2026-01-01T00:00:00Z"
+schedule: ""
+tasks:
+  - task_id: decide
+    operator: branch
+    config:
+      condition: "1"
+      if_true: "path_high"
+      if_false: "path_low"
+
+  - task_id: path_high
+    operator: noop
+    depends_on: [decide]
+
+  - task_id: path_low
+    operator: noop
+    depends_on: [decide]
+
+  - task_id: join
+    operator: noop
+    depends_on: [path_high, path_low]
+    trigger_rule: none_failed_min_one_success
