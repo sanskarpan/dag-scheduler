@@ -1,5 +1,5 @@
 # ── Stage 1: Build Go binaries ────────────────────────────────────────────────
-FROM golang:1.23-alpine AS go-builder
+FROM golang:1.26-alpine AS go-builder
 
 WORKDIR /src
 
