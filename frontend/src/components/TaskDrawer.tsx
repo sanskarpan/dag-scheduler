@@ -6,6 +6,7 @@ import type { TriggerTrace, TaskInstance } from '../api/types';
 import { LogViewer } from './LogViewer';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { toast } from './Toast';
 
 interface Props {
   dagId: string;
@@ -31,12 +32,15 @@ export function TaskDrawer({ dagId, runId, taskId, onClose }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  async function doAction(fn: () => Promise<unknown>) {
+  async function doAction(label: string, fn: () => Promise<unknown>) {
     setActionBusy(true);
     try {
       await fn();
       qc.invalidateQueries({ queryKey: ['taskInstance', dagId, runId, taskId] });
       qc.invalidateQueries({ queryKey: ['runWithTasks', dagId, runId] });
+      toast(`${label} succeeded`, 'success');
+    } catch (e) {
+      toast(`${label} failed: ${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setActionBusy(false);
     }
@@ -106,21 +110,21 @@ export function TaskDrawer({ dagId, runId, taskId, onClose }: Props) {
                 </button>
                 <button
                   disabled={actionBusy}
-                  onClick={() => doAction(() => api.clearTask(dagId, runId, taskId))}
+                  onClick={() => doAction('Clear Task', () => api.clearTask(dagId, runId, taskId))}
                   className="px-3 py-1.5 text-xs bg-amber-800 hover:bg-amber-700 disabled:opacity-50 rounded transition-colors text-amber-100"
                 >
                   Clear Task
                 </button>
                 <button
                   disabled={actionBusy}
-                  onClick={() => doAction(() => api.markTask(dagId, runId, taskId, 'success'))}
+                  onClick={() => doAction('Mark Success', () => api.markTask(dagId, runId, taskId, 'success'))}
                   className="px-3 py-1.5 text-xs bg-green-800 hover:bg-green-700 disabled:opacity-50 rounded transition-colors text-green-100"
                 >
                   Mark Success
                 </button>
                 <button
                   disabled={actionBusy}
-                  onClick={() => doAction(() => api.markTask(dagId, runId, taskId, 'failed'))}
+                  onClick={() => doAction('Mark Failed', () => api.markTask(dagId, runId, taskId, 'failed'))}
                   className="px-3 py-1.5 text-xs bg-red-800 hover:bg-red-700 disabled:opacity-50 rounded transition-colors text-red-100"
                 >
                   Mark Failed

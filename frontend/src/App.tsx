@@ -8,6 +8,8 @@ import { TaskDrawer } from './components/TaskDrawer';
 import { WorkerFleet } from './components/WorkerFleet';
 import { ScenarioPanel } from './components/ScenarioPanel';
 import { GanttChart } from './components/GanttChart';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ToastContainer } from './components/Toast';
 import { useWebSocket } from './ws/client';
 import { useDag, useDagGraph, useRuns, useTriggerRun, useRun, usePauseDag, useUnpauseDag, useClearRun } from './api/queries';
 import type { TaskInstance } from './api/types';
@@ -206,7 +208,10 @@ function viewIcon(v: View): string {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AppInner />
+      <ErrorBoundary>
+        <AppInner />
+        <ToastContainer />
+      </ErrorBoundary>
     </QueryClientProvider>
   );
 }

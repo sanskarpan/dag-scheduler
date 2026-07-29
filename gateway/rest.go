@@ -113,7 +113,10 @@ func (s *Server) getDagGraph(w http.ResponseWriter, r *http.Request) {
 func (s *Server) triggerRun(w http.ResponseWriter, r *http.Request) {
 	dagID := chi.URLParam(r, "dagId")
 	var body map[string]any
-	json.NewDecoder(r.Body).Decode(&body)
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && err.Error() != "EOF" {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
 
 	run, err := s.sched.TriggerRun(r.Context(), dagID, body)
 	if err != nil {
@@ -322,7 +325,10 @@ func (s *Server) markTask(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		State string `json:"state"`
 	}
-	json.NewDecoder(r.Body).Decode(&body)
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
 
 	tis, _ := s.store.ListTaskInstances(r.Context(), dagID, runID)
 	for _, ti := range tis {
@@ -378,7 +384,14 @@ func (s *Server) createPool(w http.ResponseWriter, r *http.Request) {
 		Name  string `json:"name"`
 		Slots int    `json:"slots"`
 	}
-	json.NewDecoder(r.Body).Decode(&body)
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if body.Name == "" || body.Slots <= 0 {
+		writeError(w, http.StatusBadRequest, "name and positive slots required")
+		return
+	}
 	s.pools.Upsert(body.Name, body.Slots)
 	writeJSON(w, http.StatusCreated, body)
 }

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useEventStore } from '../store/events';
 
-const WS_URL = `ws://${window.location.host}/ws`;
+const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+const WS_URL = `${proto}//${window.location.host}/ws`;
 
 export function useWebSocket(dagId?: string) {
   const wsRef = useRef<WebSocket | null>(null);
@@ -32,7 +33,9 @@ export function useWebSocket(dagId?: string) {
         }
       };
 
-      ws.onopen = () => { retryRef.current = 1000; };
+      ws.onopen = () => {
+        retryRef.current = 1000;
+      };
     }
 
     connect();

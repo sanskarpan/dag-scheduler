@@ -6,33 +6,66 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
 	"time"
+
+	"dag-scheduler/internal/dag"
+	"dag-scheduler/internal/events"
+	"dag-scheduler/internal/operator"
+	"dag-scheduler/internal/state"
+	"dag-scheduler/internal/store"
+	"dag-scheduler/internal/template"
+	"dag-scheduler/internal/xcom"
 )
 
-var serverURL string
+var (
+	serverURL string
+	logger    *slog.Logger
+)
 
 func main() {
 	workerID := flag.String("worker-id", "worker-1", "unique worker ID")
 	capacity := flag.Int("capacity", 4, "max concurrent tasks")
 	server := flag.String("server", "http://localhost:8080", "scheduler server URL")
+	logFmt := flag.String("log-format", "text", "log format: text|json")
 	flag.Parse()
+
 	serverURL = *server
+
+	// Structured logging
+	var handler slog.Handler
+	if *logFmt == "json" {
+		handler = slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})
+	} else {
+		handler = slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})
+	}
+	logger = slog.New(handler)
+	slog.SetDefault(logger)
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+
+	// Build operator registry — same set as the server-side local executor.
+	ops := operator.DefaultRegistry()
+
+	// Minimal in-process XCom reader (worker doesn't persist XCom cross-run,
+	// but needs the interface to pass into operators).
+	bus := events.NewBus()
+	xcomSt := xcom.NewMemoryXCom(bus)
 
 	if err := register(*workerID, *capacity); err != nil {
 		log.Fatalf("register: %v", err)
 	}
 	defer deregister(*workerID)
 
-	log.Printf("Worker %s registered, capacity=%d", *workerID, *capacity)
+	logger.Info("worker registered", "worker_id", *workerID, "capacity", *capacity, "server", *server)
 
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, *capacity)
@@ -51,11 +84,15 @@ func main() {
 			drain(*workerID)
 			wg.Wait()
 			return
+
 		case <-hbTick.C:
 			mu.Lock()
 			n := activeTasks
 			mu.Unlock()
-			_ = heartbeat(*workerID, n)
+			if err := heartbeat(*workerID, n); err != nil {
+				logger.Warn("heartbeat failed", "err", err)
+			}
+
 		case <-claimTick.C:
 			select {
 			case sem <- struct{}{}:
@@ -70,8 +107,9 @@ func main() {
 			mu.Lock()
 			activeTasks++
 			mu.Unlock()
+
 			wg.Add(1)
-			go func() {
+			go func(taskPayload map[string]any) {
 				defer func() {
 					<-sem
 					mu.Lock()
@@ -79,15 +117,102 @@ func main() {
 					mu.Unlock()
 					wg.Done()
 				}()
-				execState, errMsg := runTask(ctx, task)
-				key := extractKey(task)
+
+				key := extractKey(taskPayload)
+				execState, errMsg := runTask(ctx, taskPayload, ops, xcomSt)
+				logger.Info("task completed", "key", key, "state", execState, "err", errMsg)
+
 				if key != "" {
-					_ = completeTask(*workerID, key, execState, errMsg)
+					if err := completeTask(*workerID, key, execState, errMsg); err != nil {
+						logger.Error("complete task failed", "key", key, "err", err)
+					}
 				}
-			}()
+			}(task)
 		}
 	}
 }
+
+// runTask dispatches the task to the correct operator and executes it.
+func runTask(ctx context.Context, task map[string]any, ops *operator.Registry, xcomSt xcom.XComStoreReader) (string, string) {
+	ti, ok := task["task_instance"].(map[string]any)
+	if !ok {
+		return string(state.StateFailed), "invalid task payload: missing task_instance"
+	}
+
+	opType := dag.OperatorType(stringField(ti, "Operator"))
+	if opType == "" {
+		opType = dag.OpNoop
+	}
+
+	op, err := ops.Get(opType)
+	if err != nil {
+		return string(state.StateFailed), fmt.Sprintf("operator not found: %v", err)
+	}
+
+	config := map[string]any{}
+	if cfg, ok := task["config"].(map[string]any); ok {
+		config = cfg
+	}
+
+	dagID := stringField(ti, "DagID")
+	runID := stringField(ti, "RunID")
+	taskID := stringField(ti, "TaskID")
+	tryNum := int(floatField(ti, "TryNumber"))
+
+	tiKey := store.TaskInstanceKey{
+		DagID:     dagID,
+		RunID:     runID,
+		TaskID:    taskID,
+		TryNumber: tryNum,
+	}
+
+	// Log writer: streams to stderr with structured prefix.
+	logW := &slogWriter{logger: logger.With("task", tiKey.String())}
+
+	tmplCtx := template.TemplateContext{
+		DagID:       dagID,
+		RunID:       runID,
+		TaskID:      taskID,
+		LogicalDate: time.Now().UTC(),
+		XComReader:  xcomSt,
+	}
+
+	req := operator.ExecRequest{
+		TIKey:     tiKey,
+		Config:    config,
+		XCom:      xcomSt,
+		Logger:    logW,
+		Templates: tmplCtx,
+	}
+
+	result, execErr := op.Execute(ctx, req)
+	if execErr != nil {
+		return string(state.StateFailed), execErr.Error()
+	}
+	return string(result.State), ""
+}
+
+// slogWriter adapts operator log output to slog.
+type slogWriter struct {
+	logger *slog.Logger
+	buf    bytes.Buffer
+}
+
+func (w *slogWriter) Write(p []byte) (int, error) {
+	w.buf.Write(p)
+	for {
+		idx := bytes.IndexByte(w.buf.Bytes(), '\n')
+		if idx < 0 {
+			break
+		}
+		line := string(w.buf.Bytes()[:idx])
+		w.buf.Next(idx + 1)
+		w.logger.Info(line)
+	}
+	return len(p), nil
+}
+
+// ── HTTP helpers ──────────────────────────────────────────────────────────────
 
 func post(path string, body any) (*http.Response, error) {
 	b, _ := json.Marshal(body)
@@ -104,15 +229,19 @@ func register(workerID string, capacity int) error {
 	if err != nil {
 		return err
 	}
-	resp.Body.Close()
+	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusCreated {
-		return fmt.Errorf("register failed: %s", resp.Status)
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("register failed: %s: %s", resp.Status, body)
 	}
 	return nil
 }
 
 func deregister(workerID string) {
-	req, _ := http.NewRequest(http.MethodDelete, serverURL+"/api/v1/workers/"+workerID, nil)
+	req, err := http.NewRequest(http.MethodDelete, serverURL+"/api/v1/workers/"+workerID, nil)
+	if err != nil {
+		return
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err == nil {
 		resp.Body.Close()
@@ -151,24 +280,6 @@ func claimTask(workerID string) (map[string]any, bool) {
 	return result, true
 }
 
-func extractKey(task map[string]any) string {
-	ti, ok := task["task_instance"].(map[string]any)
-	if !ok {
-		return ""
-	}
-	dagID, _ := ti["DagID"].(string)
-	runID, _ := ti["RunID"].(string)
-	taskID, _ := ti["TaskID"].(string)
-	tryNum, _ := ti["TryNumber"].(float64)
-	return fmt.Sprintf("%s/%s/%s/%d", dagID, runID, taskID, int(tryNum))
-}
-
-func runTask(_ context.Context, _ map[string]any) (string, string) {
-	// Placeholder: real workers embed operator registry
-	time.Sleep(100 * time.Millisecond)
-	return "success", ""
-}
-
 func completeTask(workerID, key, taskState, errMsg string) error {
 	resp, err := post("/tasks/"+key+"/complete", map[string]any{
 		"worker_id": workerID,
@@ -180,4 +291,27 @@ func completeTask(workerID, key, taskState, errMsg string) error {
 	}
 	resp.Body.Close()
 	return nil
+}
+
+func extractKey(task map[string]any) string {
+	ti, ok := task["task_instance"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%s/%s/%s/%d",
+		stringField(ti, "DagID"),
+		stringField(ti, "RunID"),
+		stringField(ti, "TaskID"),
+		int(floatField(ti, "TryNumber")),
+	)
+}
+
+func stringField(m map[string]any, k string) string {
+	v, _ := m[k].(string)
+	return v
+}
+
+func floatField(m map[string]any, k string) float64 {
+	v, _ := m[k].(float64)
+	return v
 }

@@ -1,0 +1,57 @@
+version: "3.9"
+
+services:
+  server:
+    build:
+      context: .
+      target: server
+    ports:
+      - "8080:8080"
+    environment:
+      - SCHEDULER_API_KEY=${SCHEDULER_API_KEY:-}
+    volumes:
+      - ./dags:/dags:ro
+      - scheduler-data:/data
+    command:
+      - --dag-dir=/dags
+      - --port=8080
+      - --db=/data/scheduler.db
+      - --log-format=json
+    healthcheck:
+      test: ["CMD", "/server", "--help"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      target: worker
+    environment:
+      - SCHEDULER_API_KEY=${SCHEDULER_API_KEY:-}
+    depends_on:
+      server:
+        condition: service_healthy
+    command:
+      - --server=http://server:8080
+      - --worker-id=worker-1
+      - --capacity=4
+      - --log-format=json
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+
+  frontend-dev:
+    image: oven/bun:1.2-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "5173:5173"
+    command: bun run dev --host 0.0.0.0
+    profiles:
+      - dev
+
+volumes:
+  scheduler-data:
