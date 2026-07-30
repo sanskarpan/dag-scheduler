@@ -97,7 +97,8 @@ func EvaluateTriggerRule(rule dag.TriggerRule, c UpstreamCounts) TriggerDecision
 		return DecisionWait
 
 	case dag.TriggerOneDone:
-		if c.Success+c.Failed >= 1 {
+		// Bug 37: skipped and upstream_failed count as "done" — use c.Done not Success+Failed.
+		if c.Done >= 1 {
 			return DecisionRun
 		}
 		return DecisionWait
@@ -133,7 +134,13 @@ func EvaluateTriggerRule(rule dag.TriggerRule, c UpstreamCounts) TriggerDecision
 		return DecisionWait
 
 	case dag.TriggerAlways:
-		return DecisionRun
+		// Bug 36: must still wait for all upstream to reach any terminal state.
+		// Without this, a task with trigger_rule=always fires before its depends_on
+		// tasks have even started, violating the DAG dependency order.
+		if c.Done == c.Total {
+			return DecisionRun
+		}
+		return DecisionWait
 
 	default:
 		return DecisionWait

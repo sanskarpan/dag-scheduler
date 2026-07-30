@@ -29,19 +29,32 @@ func (d *DAG) MostRecentSchedule(before time.Time) time.Time {
 		return time.Time{}
 	}
 
-	// Walk backwards: find the most recent scheduled time before `before`
-	// Start from start_date and step forward until we'd exceed `before`
-	t := d.StartDate
-	var prev time.Time
-	for {
-		next := sched.Next(t)
-		if next.IsZero() || next.After(before) {
-			break
-		}
-		prev = next
-		t = next
+	// Bug 19: the original O(n) forward walk from StartDate is prohibitively slow
+	// for dense schedules (e.g. @minutely) over long time ranges.
+	//
+	// sched.Next(t) is monotonically non-decreasing in t, so we can binary search
+	// on the time axis to find the boundary where Next first returns a value >=
+	// before.  O(log((before - StartDate) / 1s)) iterations ≈ 58 for a 10-year
+	// window, vs millions for @minutely.
+	lo := d.StartDate
+	if sched.Next(lo).IsZero() || !sched.Next(lo).Before(before) {
+		return time.Time{}
 	}
-	return prev
+	hi := before
+	for hi.Sub(lo) > time.Second {
+		mid := lo.Add(hi.Sub(lo) / 2)
+		n := sched.Next(mid)
+		if !n.IsZero() && n.Before(before) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	result := sched.Next(lo)
+	if result.IsZero() || !result.Before(before) {
+		return time.Time{}
+	}
+	return result
 }
 
 func parseCron(expr string) (cron.Schedule, error) {

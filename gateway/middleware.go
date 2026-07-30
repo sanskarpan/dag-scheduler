@@ -49,8 +49,12 @@ func rateLimitMiddleware(rps float64, burst int) func(http.Handler) http.Handler
 	visitors := make(map[string]*entry)
 
 	// Background cleanup to prevent unbounded growth.
+	// Bug 8: time.Tick leaks the underlying ticker; use time.NewTicker so it
+	// can be stopped (and the goroutine can exit) when the process shuts down.
 	go func() {
-		for range time.Tick(5 * time.Minute) {
+		t := time.NewTicker(5 * time.Minute)
+		defer t.Stop()
+		for range t.C {
 			mu.Lock()
 			cutoff := time.Now().Add(-10 * time.Minute)
 			for ip, e := range visitors {

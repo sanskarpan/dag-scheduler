@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"dag-scheduler/internal/dag"
 	"dag-scheduler/internal/state"
@@ -18,7 +19,9 @@ type HTTPOperator struct {
 }
 
 func NewHTTPOperator() *HTTPOperator {
-	return &HTTPOperator{client: &http.Client{}}
+	// Bug 50: no timeout means a stalled server holds the goroutine forever.
+	// The execution context also cancels the request, but this is the safety net.
+	return &HTTPOperator{client: &http.Client{Timeout: 5 * time.Minute}}
 }
 
 func (h *HTTPOperator) Type() dag.OperatorType { return dag.OpHTTP }

@@ -68,13 +68,17 @@ const (
 )
 
 var validTransitions = map[TaskState][]TaskState{
-	StateNone:            {StateScheduled, StateSkipped, StateUpstreamFailed},
-	StateScheduled:       {StateQueued, StateSkipped, StateUpstreamFailed},
-	StateQueued:          {StateRunning, StateUpForRetry, StateFailed},
-	StateRunning:         {StateSuccess, StateFailed, StateUpForRetry, StateUpForReschedule, StateDeferred},
-	StateUpForRetry:      {StateScheduled, StateFailed},
-	StateUpForReschedule: {StateScheduled, StateFailed},
-	StateDeferred:        {StateScheduled, StateFailed},
+	// Normal scheduler-driven transitions.
+	// StateSuccess/StateFailed are also included on pre-running states to
+	// support the markTask admin override (force-succeed / force-fail / force-skip
+	// before the task has been picked up by a worker).
+	StateNone:            {StateScheduled, StateSkipped, StateUpstreamFailed, StateFailed, StateSuccess},
+	StateScheduled:       {StateQueued, StateSkipped, StateUpstreamFailed, StateFailed, StateSuccess},
+	StateQueued:          {StateRunning, StateUpForRetry, StateFailed, StateSkipped, StateSuccess},
+	StateRunning:         {StateSuccess, StateFailed, StateUpForRetry, StateUpForReschedule, StateDeferred, StateSkipped},
+	StateUpForRetry:      {StateScheduled, StateFailed, StateSuccess, StateSkipped},
+	StateUpForReschedule: {StateScheduled, StateFailed, StateSuccess, StateSkipped},
+	StateDeferred:        {StateScheduled, StateFailed, StateSuccess, StateSkipped},
 	StateSuccess:         {},
 	StateFailed:          {},
 	StateUpstreamFailed:  {},

@@ -18,11 +18,15 @@ export function GridView({ dagId, topoOrder, runs, onCellClick, onRunClick, sele
     new Date(a.LogicalDate).getTime() - new Date(b.LogicalDate).getTime()
   ), [runs]);
 
+  // Bug 30: polling every 2s for ALL N runs creates N concurrent requests per
+  // interval.  Terminal runs can't change state, so only poll active ones.
+  const activeStates = new Set(['running', 'queued']);
   const runQueries = useQueries({
     queries: sortedRuns.map((run) => ({
       queryKey: ['runWithTasks', dagId, run.RunID],
       queryFn: () => api.getRun(dagId, run.RunID),
-      refetchInterval: 2000,
+      refetchInterval: activeStates.has(run.State) ? 2000 : false,
+      staleTime: activeStates.has(run.State) ? 0 : Infinity,
     })),
   });
 

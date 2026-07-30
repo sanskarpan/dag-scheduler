@@ -51,17 +51,19 @@ func (s *Server) handleSSELogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Send existing logs first
+	// Bug 22: subscribing AFTER GetLogs creates a window where log lines published
+	// between the two calls are silently dropped.  Subscribe first, then drain
+	// existing logs; duplicates cannot occur because the bus delivers events
+	// published strictly after Subscribe returns.
+	clientID := fmt.Sprintf("sse-logs-%s-%s-%s-%d", dagID, runID, taskID, time.Now().UnixNano())
+	ch := s.bus.Subscribe(clientID)
+	defer s.bus.Unsubscribe(clientID)
+
 	existing, _ := s.store.GetLogs(r.Context(), tiKey)
 	for _, line := range existing {
 		fmt.Fprintf(w, "data: %s\n\n", line)
 	}
 	flusher.Flush()
-
-	// Subscribe to new log events
-	clientID := fmt.Sprintf("sse-logs-%s-%s-%s-%d", dagID, runID, taskID, time.Now().UnixNano())
-	ch := s.bus.Subscribe(clientID)
-	defer s.bus.Unsubscribe(clientID)
 
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()

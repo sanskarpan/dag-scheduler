@@ -133,7 +133,7 @@ func (s *Scheduler) tick(ctx context.Context) error {
 
 func (s *Scheduler) createDagRuns(ctx context.Context) error {
 	for _, d := range s.registry.All() {
-		if d.Paused || d.Schedule == "" {
+		if s.registry.IsPaused(d.DagID) || d.Schedule == "" {
 			continue
 		}
 
@@ -313,7 +313,7 @@ func (s *Scheduler) enqueueReadyTasks(ctx context.Context) error {
 		if !ok {
 			continue
 		}
-		if d.Paused {
+		if s.registry.IsPaused(d.DagID) {
 			continue
 		}
 

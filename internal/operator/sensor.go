@@ -38,13 +38,22 @@ func (s *SensorOperator) Execute(ctx context.Context, req ExecRequest) (ExecResu
 		return ExecResult{State: state.StateUpForReschedule, Reschedule: &pokeInterval}, nil
 	}
 
-	// poke mode: sleep and retry
-	select {
-	case <-ctx.Done():
-		return ExecResult{State: state.StateFailed}, ctx.Err()
-	case <-time.After(pokeInterval):
+	// Bug 14: poke mode used unbounded recursion — stack overflow for long-running sensors.
+	// Use a loop instead.
+	for {
+		select {
+		case <-ctx.Done():
+			return ExecResult{State: state.StateFailed}, ctx.Err()
+		case <-time.After(pokeInterval):
+		}
+		ok, err = s.poke(ctx, sensorType, req.Config, req.XCom)
+		if err != nil {
+			return ExecResult{State: state.StateFailed}, err
+		}
+		if ok {
+			return ExecResult{State: state.StateSuccess}, nil
+		}
 	}
-	return s.Execute(ctx, req)
 }
 
 func (s *SensorOperator) poke(ctx context.Context, sensorType string, config map[string]any, reader interface{}) (bool, error) {

@@ -10,18 +10,39 @@ import (
 )
 
 type Registry struct {
-	mu   sync.RWMutex
-	dags map[string]*DAG
+	mu     sync.RWMutex
+	dags   map[string]*DAG
+	paused map[string]bool // Bug 16: separate paused state protected by mu
 }
 
 func NewRegistry() *Registry {
-	return &Registry{dags: make(map[string]*DAG)}
+	return &Registry{dags: make(map[string]*DAG), paused: make(map[string]bool)}
 }
 
 func (r *Registry) Register(d *DAG) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.dags[d.DagID] = d
+	r.paused[d.DagID] = d.Paused
+}
+
+// SetPaused atomically updates the paused state for a DAG.
+// Returns false if the DAG is not registered.
+func (r *Registry) SetPaused(dagID string, paused bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.dags[dagID]; !ok {
+		return false
+	}
+	r.paused[dagID] = paused
+	return true
+}
+
+// IsPaused returns the current paused state for a DAG, safe for concurrent use.
+func (r *Registry) IsPaused(dagID string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.paused[dagID]
 }
 
 func (r *Registry) Get(dagID string) (*DAG, bool) {
@@ -60,6 +81,9 @@ func (r *Registry) Load(dir string) error {
 		}
 		r.mu.Lock()
 		r.dags[dag.DagID] = dag
+		if !r.paused[dag.DagID] {
+			r.paused[dag.DagID] = dag.Paused
+		}
 		r.mu.Unlock()
 		return nil
 	})
@@ -107,6 +131,9 @@ func (r *Registry) Watch(dir string, onReload func(dagID string, err error)) err
 						}
 						r.mu.Lock()
 						r.dags[d.DagID] = d
+						if !r.paused[d.DagID] {
+							r.paused[d.DagID] = d.Paused
+						}
 						r.mu.Unlock()
 						onReload(d.DagID, nil)
 					}

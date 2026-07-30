@@ -219,6 +219,7 @@ func (e *LocalExecutor) execute(ctx context.Context, workerID string, qt *queue.
 		_ = e.queue.Ack(tiKey, workerID)
 		_ = e.store.SetNextRetryAt(ctx, tiKey, time.Now().Add(*result.Reschedule))
 		_ = e.store.TransitionTask(ctx, tiKey, state.StateUpForReschedule, "sensor reschedule")
+		e.pools.Release(ti.Pool) // Bug 23: must release pool slot or it leaks on each reschedule cycle.
 		e.bus.Publish(events.Event{Type: events.EvtSensorReschedule, Extra: map[string]any{
 			"task":     tiKey.String(),
 			"interval": result.Reschedule.String(),

@@ -74,9 +74,13 @@ func (m *MemoryStore) ListDagRuns(_ context.Context, dagID string, limit int) ([
 			cp := *r
 			out = append(out, &cp)
 		}
-		if limit > 0 && len(out) >= limit {
-			break
-		}
+	}
+	// Sort descending by logical date before applying limit (Bug 41: map iteration is random).
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].LogicalDate.After(out[j].LogicalDate)
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
 }

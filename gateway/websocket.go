@@ -17,7 +17,9 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-	clientID := r.RemoteAddr + r.URL.String()
+	// Bug 21: RemoteAddr+URL collides for concurrent connections from the same client.
+	// Use the per-request unique ID instead.
+	clientID := requestIDFromContext(r.Context())
 	ch := s.bus.Subscribe(clientID)
 	defer s.bus.Unsubscribe(clientID)
 

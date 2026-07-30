@@ -14,16 +14,20 @@ export function LogViewer({ dagId, runId, taskId, follow = false }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Load existing logs
+  // Load existing logs (only when not in follow mode; SSE already sends them)
+  // Bug 27: when follow=true, the server streams existing logs first via SSE,
+  // so fetching them separately here would cause duplicates.
   useEffect(() => {
+    if (follow) return;
     api.getTaskLogs(dagId, runId, taskId).then((logs) => {
       setLines(logs ?? []);
     });
-  }, [dagId, runId, taskId]);
+  }, [dagId, runId, taskId, follow]);
 
-  // SSE streaming when follow=true
+  // SSE streaming when follow=true — server sends existing logs first, then tails.
   useEffect(() => {
     if (!follow) return;
+    setLines([]);
     const url = `/api/v1/dags/${dagId}/runs/${runId}/tasks/${taskId}/logs?follow=true`;
     const es = new EventSource(url);
     es.onmessage = (e) => {

@@ -150,6 +150,14 @@ func (re *RemoteExecutor) claimTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Bug 51: transition to StateRunning immediately so the reaper's stuck-queued
+	// timeout doesn't fire while the remote worker is actively executing the task.
+	if err := re.st.TransitionTask(r.Context(), task.TIKey, state.StateRunning, "claimed by "+req.WorkerID); err != nil {
+		re.taskQueue.Nack(task.TIKey, req.WorkerID)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(claimResponse{
 		Task:         task,
@@ -233,6 +241,9 @@ func (re *RemoteExecutor) completeTask(w http.ResponseWriter, r *http.Request) {
 		toState = state.StateFailed
 		if ti.TryNumber < ti.MaxRetries {
 			toState = state.StateUpForRetry
+			// Bug 24: set NextRetryAt so processRetries can pick this task up.
+			delay := scheduler.NextRetryDelay(ti.RetryDelay, ti.TryNumber+1, ti.RetryBackoff, ti.RetryBackoffMax)
+			_ = re.st.SetNextRetryAt(r.Context(), key, time.Now().Add(delay))
 		} else {
 			_ = re.st.PushToDeadLetter(r.Context(), key, req.Error)
 		}

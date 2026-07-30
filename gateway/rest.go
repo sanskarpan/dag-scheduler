@@ -42,7 +42,7 @@ func (s *Server) listDags(w http.ResponseWriter, r *http.Request) {
 			DagID:       d.DagID,
 			Description: d.Description,
 			Schedule:    d.Schedule,
-			Paused:      d.Paused,
+			Paused:      s.registry.IsPaused(d.DagID),
 			Tags:        d.Tags,
 		})
 	}
@@ -128,23 +128,21 @@ func (s *Server) triggerRun(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) pauseDag(w http.ResponseWriter, r *http.Request) {
 	dagID := chi.URLParam(r, "dagId")
-	d, ok := s.registry.Get(dagID)
-	if !ok {
+	// Bug 16: must use SetPaused (registry lock) instead of d.Paused = true
+	// to avoid a data race with the scheduler goroutine.
+	if !s.registry.SetPaused(dagID, true) {
 		writeError(w, http.StatusNotFound, "dag not found")
 		return
 	}
-	d.Paused = true
 	writeJSON(w, http.StatusOK, map[string]bool{"paused": true})
 }
 
 func (s *Server) unpauseDag(w http.ResponseWriter, r *http.Request) {
 	dagID := chi.URLParam(r, "dagId")
-	d, ok := s.registry.Get(dagID)
-	if !ok {
+	if !s.registry.SetPaused(dagID, false) {
 		writeError(w, http.StatusNotFound, "dag not found")
 		return
 	}
-	d.Paused = false
 	writeJSON(w, http.StatusOK, map[string]bool{"paused": false})
 }
 
@@ -333,6 +331,13 @@ func (s *Server) markTask(w http.ResponseWriter, r *http.Request) {
 	tis, _ := s.store.ListTaskInstances(r.Context(), dagID, runID)
 	for _, ti := range tis {
 		if ti.TaskID == taskID {
+			// Bug 6: silently overwrote terminal tasks — reject to prevent
+			// the state machine from receiving invalid transitions.
+			if ti.State.IsTerminal() {
+				writeError(w, http.StatusConflict,
+					fmt.Sprintf("task is already in terminal state %s", ti.State))
+				return
+			}
 			var newState state.TaskState
 			switch body.State {
 			case "success":
@@ -345,7 +350,10 @@ func (s *Server) markTask(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadRequest, "invalid state")
 				return
 			}
-			_ = s.store.TransitionTask(r.Context(), ti.Key(), newState, "manually marked")
+			if err := s.store.TransitionTask(r.Context(), ti.Key(), newState, "manually marked"); err != nil {
+				writeError(w, http.StatusConflict, err.Error())
+				return
+			}
 			writeJSON(w, http.StatusOK, map[string]string{"status": "marked"})
 			return
 		}
@@ -416,13 +424,13 @@ func (s *Server) replayDeadLetter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Scan live task instances to find the current entry for this task by
-	// TaskID. The DLQ key may carry a stale TryNumber, so we can't rely on an
-	// exact key match; instead we match on TaskID within the same DAG run.
+	// Bug 7: TransitionTask(failed→scheduled) is rejected by the state machine.
+	// Use ResetTaskInstance which unconditionally resets the row to StateNone
+	// so the scheduler will re-evaluate and re-queue the task.
 	tis, _ := s.store.ListTaskInstances(r.Context(), key.DagID, key.RunID)
 	for _, ti := range tis {
 		if ti.TaskID == key.TaskID {
-			_ = s.store.TransitionTask(r.Context(), ti.Key(), state.StateScheduled, "replayed from dead letter")
+			_ = s.store.ResetTaskInstance(r.Context(), ti.Key())
 			break
 		}
 	}

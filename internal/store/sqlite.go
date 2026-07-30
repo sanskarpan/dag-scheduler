@@ -106,8 +106,9 @@ CREATE TABLE IF NOT EXISTS dead_letter (
 
 func (s *SQLiteStore) CreateDagRun(_ context.Context, run *DagRun) error {
 	conf, _ := json.Marshal(run.Conf)
+	// INSERT OR IGNORE: silently skip if the run already exists (catchup restart safety — Bug 20)
 	_, err := s.db.Exec(`
-		INSERT INTO dag_runs (dag_id, run_id, logical_date, state, run_type, started_at, conf)
+		INSERT OR IGNORE INTO dag_runs (dag_id, run_id, logical_date, state, run_type, started_at, conf)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		run.DagID, run.RunID,
 		run.LogicalDate.UTC().Format(time.RFC3339Nano),
@@ -151,9 +152,29 @@ func (s *SQLiteStore) CountActiveDagRuns(_ context.Context, dagID string) (int, 
 }
 
 func (s *SQLiteStore) LatestDagRun(_ context.Context, dagID string) (*DagRun, error) {
-	row := s.db.QueryRow(`SELECT dag_id,run_id,logical_date,state,run_type,started_at,ended_at,conf
-	    FROM dag_runs WHERE dag_id=? ORDER BY logical_date DESC LIMIT 1`, dagID)
-	return scanRun(row)
+	// Return (nil, nil) when no runs exist — not an error — so the scheduler can
+	// start from start_date. Bug 9: scanRun returned an error for sql.ErrNoRows.
+	var r DagRun
+	var logStr, st, runType string
+	var startStr, endStr, confStr sql.NullString
+	err := s.db.QueryRow(`SELECT dag_id,run_id,logical_date,state,run_type,started_at,ended_at,conf
+	    FROM dag_runs WHERE dag_id=? ORDER BY logical_date DESC LIMIT 1`, dagID).
+		Scan(&r.DagID, &r.RunID, &logStr, &st, &runType, &startStr, &endStr, &confStr)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	r.State = state.RunState(st)
+	r.RunType = RunType(runType)
+	r.LogicalDate, _ = time.Parse(time.RFC3339Nano, logStr)
+	r.StartedAt, _ = time.Parse(time.RFC3339Nano, startStr.String)
+	r.EndedAt = parseOptTime(endStr.String)
+	if confStr.Valid {
+		json.Unmarshal([]byte(confStr.String), &r.Conf) //nolint:errcheck
+	}
+	return &r, nil
 }
 
 func (s *SQLiteStore) UpdateDagRunState(_ context.Context, dagID, runID string, st state.RunState) error {
@@ -247,8 +268,11 @@ func (s *SQLiteStore) ListScheduledTaskInstances(_ context.Context, limit int) (
 }
 
 func (s *SQLiteStore) ListTasksReadyForRetry(_ context.Context, now time.Time) ([]*TaskInstance, error) {
-	rows, err := s.db.Query(`SELECT * FROM task_instances WHERE state=? AND next_retry_at<=?`,
-		string(state.StateUpForRetry), now.UTC().Format(time.RFC3339Nano))
+	// Bug 13: include up_for_reschedule so sensor reschedule timers fire in SQLite mode.
+	rows, err := s.db.Query(
+		`SELECT * FROM task_instances WHERE state IN (?,?) AND next_retry_at<=?`,
+		string(state.StateUpForRetry), string(state.StateUpForReschedule),
+		now.UTC().Format(time.RFC3339Nano))
 	if err != nil {
 		return nil, err
 	}
@@ -290,21 +314,55 @@ func (s *SQLiteStore) ListStuckRescheduleTasks(_ context.Context, timeout time.D
 }
 
 func (s *SQLiteStore) TransitionTask(_ context.Context, key TaskInstanceKey, to state.TaskState, reason string) error {
+	// Enforce state machine (Bug 4) + parameterized timestamps (Bug 3) +
+	// try_number increment on retry (Bug 12) — all in one atomic transaction.
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var currentStr string
+	if err := tx.QueryRow(
+		`SELECT state FROM task_instances WHERE dag_id=? AND run_id=? AND task_id=?`,
+		key.DagID, key.RunID, key.TaskID,
+	).Scan(&currentStr); err != nil {
+		return err
+	}
+	if !state.CanTransition(state.TaskState(currentStr), to) {
+		return fmt.Errorf("invalid state transition %s -> %s for %s", currentStr, to, key.String())
+	}
+
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	var set string
 	switch to {
 	case state.StateQueued:
-		set = fmt.Sprintf(", queued_at='%s'", now)
+		_, err = tx.Exec(
+			`UPDATE task_instances SET state=?, reason=?, queued_at=? WHERE dag_id=? AND run_id=? AND task_id=?`,
+			string(to), reason, now, key.DagID, key.RunID, key.TaskID)
 	case state.StateRunning:
-		set = fmt.Sprintf(", started_at='%s'", now)
+		_, err = tx.Exec(
+			`UPDATE task_instances SET state=?, reason=?, started_at=? WHERE dag_id=? AND run_id=? AND task_id=?`,
+			string(to), reason, now, key.DagID, key.RunID, key.TaskID)
+	case state.StateUpForRetry:
+		// Increment try_number so exponential backoff sees the correct attempt (Bug 12).
+		_, err = tx.Exec(
+			`UPDATE task_instances SET state=?, reason=?, ended_at=?, try_number=try_number+1 WHERE dag_id=? AND run_id=? AND task_id=?`,
+			string(to), reason, now, key.DagID, key.RunID, key.TaskID)
 	default:
-		if state.TaskState(to).IsTerminal() {
-			set = fmt.Sprintf(", ended_at='%s'", now)
+		if to.IsTerminal() {
+			_, err = tx.Exec(
+				`UPDATE task_instances SET state=?, reason=?, ended_at=? WHERE dag_id=? AND run_id=? AND task_id=?`,
+				string(to), reason, now, key.DagID, key.RunID, key.TaskID)
+		} else {
+			_, err = tx.Exec(
+				`UPDATE task_instances SET state=?, reason=? WHERE dag_id=? AND run_id=? AND task_id=?`,
+				string(to), reason, key.DagID, key.RunID, key.TaskID)
 		}
 	}
-	q := fmt.Sprintf(`UPDATE task_instances SET state=?, reason=?%s WHERE dag_id=? AND run_id=? AND task_id=?`, set)
-	_, err := s.db.Exec(q, string(to), reason, key.DagID, key.RunID, key.TaskID)
-	return err
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *SQLiteStore) CountRunningOrQueued(_ context.Context) int {

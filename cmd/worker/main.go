@@ -169,11 +169,21 @@ func runTask(ctx context.Context, task map[string]any, ops *operator.Registry, x
 	// Log writer: streams to stderr with structured prefix.
 	logW := &slogWriter{logger: logger.With("task", tiKey.String())}
 
+	// Bug 52: LogicalDate must come from the task_instance payload, not time.Now().
+	// Using time.Now() causes {{ ds }} template variables to render the worker
+	// clock time instead of the DAG's scheduled logical date.
+	logicalDate := time.Now().UTC()
+	if ldStr, ok := ti["LogicalDate"].(string); ok && ldStr != "" {
+		if t, err := time.Parse(time.RFC3339Nano, ldStr); err == nil {
+			logicalDate = t
+		}
+	}
+
 	tmplCtx := template.TemplateContext{
 		DagID:       dagID,
 		RunID:       runID,
 		TaskID:      taskID,
-		LogicalDate: time.Now().UTC(),
+		LogicalDate: logicalDate,
 		XComReader:  xcomSt,
 	}
 
