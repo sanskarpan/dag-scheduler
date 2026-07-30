@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" font-family="'Inter',system-ui,sans-serif">
+  <!-- background -->
+  <rect width="900" height="420" fill="#0f172a"/>
+  <!-- grid dots -->
+  <pattern id="grid" x="0" y="0" width="30" height="30" patternUnits="userSpaceOnUse">
+    <circle cx="0" cy="0" r="1" fill="#1e293b"/>
+  </pattern>
+  <rect width="900" height="420" fill="url(#grid)"/>
+
+  <!-- toolbar -->
+  <rect x="0" y="0" width="900" height="44" fill="#1e293b"/>
+  <text x="16" y="27" fill="#e2e8f0" font-size="13" font-weight="600">DAG Canvas</text>
+  <text x="130" y="27" fill="#64748b" font-size="12">etl_pipeline</text>
+  <rect x="760" y="10" width="90" height="26" rx="6" fill="#4f46e5"/>
+  <text x="805" y="27" fill="white" font-size="11" font-weight="600" text-anchor="middle">Trigger Run</text>
+
+  <!-- ─── NODES ─── -->
+
+  <!-- extract_users (success) -->
+  <rect x="60" y="160" width="160" height="56" rx="10" fill="#14532d" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="140" y="182" fill="#86efac" font-size="10" font-weight="600" text-anchor="middle">shell</text>
+  <text x="140" y="198" fill="#dcfce7" font-size="13" font-weight="600" text-anchor="middle">extract_users</text>
+  <text x="140" y="212" fill="#4ade80" font-size="10" text-anchor="middle">success</text>
+
+  <!-- extract_orders (success) -->
+  <rect x="60" y="250" width="160" height="56" rx="10" fill="#14532d" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="140" y="272" fill="#86efac" font-size="10" font-weight="600" text-anchor="middle">http</text>
+  <text x="140" y="288" fill="#dcfce7" font-size="13" font-weight="600" text-anchor="middle">extract_orders</text>
+  <text x="140" y="302" fill="#4ade80" font-size="10" text-anchor="middle">success</text>
+
+  <!-- join (running) -->
+  <rect x="300" y="190" width="160" height="56" rx="10" fill="#0c4a6e" stroke="#0284c7" stroke-width="2"/>
+  <text x="380" y="212" fill="#7dd3fc" font-size="10" font-weight="600" text-anchor="middle">python</text>
+  <text x="380" y="228" fill="#e0f2fe" font-size="13" font-weight="600" text-anchor="middle">join</text>
+  <text x="380" y="242" fill="#38bdf8" font-size="10" text-anchor="middle">running</text>
+
+  <!-- transform (scheduled) -->
+  <rect x="540" y="140" width="160" height="56" rx="10" fill="#0c4a6e" stroke="#0369a1" stroke-width="1.5" opacity="0.7"/>
+  <text x="620" y="162" fill="#93c5fd" font-size="10" font-weight="600" text-anchor="middle">shell</text>
+  <text x="620" y="178" fill="#dbeafe" font-size="13" font-weight="600" text-anchor="middle">transform</text>
+  <text x="620" y="192" fill="#60a5fa" font-size="10" text-anchor="middle">scheduled</text>
+
+  <!-- validate (none) -->
+  <rect x="540" y="240" width="160" height="56" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="620" y="262" fill="#64748b" font-size="10" font-weight="600" text-anchor="middle">python</text>
+  <text x="620" y="278" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="middle">validate</text>
+  <text x="620" y="292" fill="#475569" font-size="10" text-anchor="middle">none</text>
+
+  <!-- notify (none) -->
+  <rect x="750" y="190" width="120" height="56" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="810" y="212" fill="#64748b" font-size="10" font-weight="600" text-anchor="middle">http</text>
+  <text x="810" y="228" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="middle">notify</text>
+  <text x="810" y="242" fill="#475569" font-size="10" text-anchor="middle">none</text>
+
+  <!-- ─── EDGES ─── -->
+  <defs>
+    <marker id="arr-green" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#16a34a"/>
+    </marker>
+    <marker id="arr-blue" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#0284c7"/>
+    </marker>
+    <marker id="arr-dim" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#334155"/>
+    </marker>
+  </defs>
+  <!-- users → join -->
+  <path d="M220,188 C260,188 260,218 300,218" stroke="#16a34a" stroke-width="2" fill="none" marker-end="url(#arr-green)"/>
+  <!-- orders → join -->
+  <path d="M220,278 C260,278 260,238 300,238" stroke="#16a34a" stroke-width="2" fill="none" marker-end="url(#arr-green)"/>
+  <!-- join → transform -->
+  <path d="M460,205 C500,205 500,168 540,168" stroke="#0284c7" stroke-width="2" fill="none" stroke-dasharray="6,3" marker-end="url(#arr-blue)"/>
+  <!-- join → validate -->
+  <path d="M460,225 C500,225 500,268 540,268" stroke="#0284c7" stroke-width="2" fill="none" stroke-dasharray="6,3" marker-end="url(#arr-blue)"/>
+  <!-- transform → notify -->
+  <path d="M700,168 C725,168 725,210 750,210" stroke="#334155" stroke-width="1.5" fill="none" marker-end="url(#arr-dim)"/>
+  <!-- validate → notify -->
+  <path d="M700,268 C725,268 725,230 750,230" stroke="#334155" stroke-width="1.5" fill="none" marker-end="url(#arr-dim)"/>
+
+  <!-- legend -->
+  <rect x="16" y="370" width="10" height="10" rx="2" fill="#14532d" stroke="#16a34a" stroke-width="1"/>
+  <text x="30" y="380" fill="#64748b" font-size="11">success</text>
+  <rect x="90" y="370" width="10" height="10" rx="2" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="104" y="380" fill="#64748b" font-size="11">running</text>
+  <rect x="170" y="370" width="10" height="10" rx="2" fill="#0c4a6e" stroke="#0369a1" stroke-width="1" opacity="0.7"/>
+  <text x="184" y="380" fill="#64748b" font-size="11">scheduled</text>
+  <rect x="270" y="370" width="10" height="10" rx="2" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="284" y="380" fill="#64748b" font-size="11">none</text>
+</svg>

@@ -315,7 +315,7 @@ curl -X POST http://localhost:8080/api/v1/dags/validate \
 
 The centerpiece: an interactive React Flow graph with live state updates over WebSocket. Task nodes change color in real-time as the run progresses.
 
-![DAG Canvas showing a running ETL pipeline with colored task nodes](docs/assets/dag-canvas.png)
+![DAG Canvas showing a running ETL pipeline with colored task nodes](docs/assets/dag-canvas.svg)
 
 **Node state colors:**
 
@@ -334,7 +334,7 @@ The centerpiece: an interactive React Flow graph with live state updates over We
 
 Airflow's grid view — X-axis is DAG runs, Y-axis is task IDs. Each cell shows state at a glance. Click any cell to open the task detail drawer.
 
-![Run history grid showing task states across multiple runs](docs/assets/run-grid.png)
+![Run history grid showing task states across multiple runs](docs/assets/run-grid.svg)
 
 ### Task Detail Drawer
 
@@ -351,13 +351,13 @@ decision: UPSTREAM_FAILED  ← failed > 0 makes all_success unsatisfiable
 
 D3-powered timeline: queued duration (light bar) + running duration (solid bar), colored by final state. Reveals scheduling gaps — time between "dependencies met" and "worker claimed."
 
-![Gantt chart showing task execution timelines](docs/assets/gantt.png)
+![Gantt chart showing task execution timelines](docs/assets/gantt.svg)
 
 ### Worker Fleet
 
 Card grid of all registered workers with capacity bars, heartbeat freshness, and active task list. **Kill Worker** button simulates a crash — watch the Reaper detect the zombie and requeue the task.
 
-![Worker fleet showing 3 workers with capacity and heartbeat status](docs/assets/worker-fleet.png)
+![Worker fleet showing 3 workers with capacity and heartbeat status](docs/assets/worker-fleet.svg)
 
 ### Scenario Runner
 

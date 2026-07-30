@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="340" viewBox="0 0 900 340" font-family="'Inter',system-ui,sans-serif">
+  <rect width="900" height="340" fill="#0f172a"/>
+  <rect x="0" y="0" width="900" height="44" fill="#1e293b"/>
+  <text x="16" y="27" fill="#e2e8f0" font-size="13" font-weight="600">Gantt Chart</text>
+  <text x="110" y="27" fill="#64748b" font-size="12">etl_pipeline / run Jan 29</text>
+
+  <!-- Y axis labels -->
+  <text x="155" y="88" fill="#94a3b8" font-size="11" text-anchor="end">extract_users</text>
+  <text x="155" y="128" fill="#94a3b8" font-size="11" text-anchor="end">extract_orders</text>
+  <text x="155" y="168" fill="#94a3b8" font-size="11" text-anchor="end">join</text>
+  <text x="155" y="208" fill="#94a3b8" font-size="11" text-anchor="end">transform</text>
+  <text x="155" y="248" fill="#94a3b8" font-size="11" text-anchor="end">validate</text>
+  <text x="155" y="288" fill="#94a3b8" font-size="11" text-anchor="end">notify</text>
+
+  <!-- X axis time ticks -->
+  <line x1="165" y1="55" x2="165" y2="305" stroke="#1e293b" stroke-width="1"/>
+  <line x1="285" y1="55" x2="285" y2="305" stroke="#1e293b" stroke-width="1"/>
+  <line x1="405" y1="55" x2="405" y2="305" stroke="#1e293b" stroke-width="1"/>
+  <line x1="525" y1="55" x2="525" y2="305" stroke="#1e293b" stroke-width="1"/>
+  <line x1="645" y1="55" x2="645" y2="305" stroke="#1e293b" stroke-width="1"/>
+  <line x1="765" y1="55" x2="765" y2="305" stroke="#1e293b" stroke-width="1"/>
+  <line x1="870" y1="55" x2="870" y2="305" stroke="#1e293b" stroke-width="1"/>
+
+  <text x="165" y="65" fill="#475569" font-size="9" text-anchor="middle">0s</text>
+  <text x="285" y="65" fill="#475569" font-size="9" text-anchor="middle">10s</text>
+  <text x="405" y="65" fill="#475569" font-size="9" text-anchor="middle">20s</text>
+  <text x="525" y="65" fill="#475569" font-size="9" text-anchor="middle">30s</text>
+  <text x="645" y="65" fill="#475569" font-size="9" text-anchor="middle">40s</text>
+  <text x="765" y="65" fill="#475569" font-size="9" text-anchor="middle">50s</text>
+  <text x="870" y="65" fill="#475569" font-size="9" text-anchor="middle">60s</text>
+
+  <!-- extract_users: queued 0-2s, running 2-12s, success -->
+  <rect x="165" y="76" width="24" height="22" rx="3" fill="#1e3a5f" opacity="0.7"/>
+  <rect x="189" y="76" width="120" height="22" rx="3" fill="#16a34a"/>
+  <text x="249" y="90" fill="white" font-size="9" text-anchor="middle" font-weight="600">12s</text>
+
+  <!-- extract_orders: queued 0-3s, running 3-18s, success -->
+  <rect x="165" y="116" width="36" height="22" rx="3" fill="#1e3a5f" opacity="0.7"/>
+  <rect x="201" y="116" width="180" height="22" rx="3" fill="#16a34a"/>
+  <text x="291" y="130" fill="white" font-size="9" text-anchor="middle" font-weight="600">15s</text>
+
+  <!-- join: queued 18-21s, running 21-33s, running -->
+  <rect x="381" y="156" width="36" height="22" rx="3" fill="#1e3a5f" opacity="0.7"/>
+  <rect x="417" y="156" width="144" height="22" rx="3" fill="#0284c7"/>
+  <text x="489" y="170" fill="white" font-size="9" text-anchor="middle" font-weight="600">12s</text>
+
+  <!-- transform: none (not started yet, queued) -->
+  <rect x="561" y="196" width="24" height="22" rx="3" fill="#1e3a5f" opacity="0.5"/>
+  <text x="573" y="210" fill="#475569" font-size="8" text-anchor="middle">queued</text>
+
+  <!-- validate: none -->
+  <rect x="561" y="236" width="24" height="22" rx="3" fill="#334155" opacity="0.4"/>
+
+  <!-- notify: none -->
+  <rect x="585" y="276" width="0" height="22" rx="3" fill="#334155" opacity="0.3"/>
+
+  <!-- legend -->
+  <rect x="600" y="290" width="12" height="10" rx="2" fill="#1e3a5f" opacity="0.8"/>
+  <text x="616" y="299" fill="#64748b" font-size="10">queued</text>
+  <rect x="670" y="290" width="12" height="10" rx="2" fill="#16a34a"/>
+  <text x="686" y="299" fill="#64748b" font-size="10">success</text>
+  <rect x="740" y="290" width="12" height="10" rx="2" fill="#0284c7"/>
+  <text x="756" y="299" fill="#64748b" font-size="10">running</text>
+
+  <!-- critical path annotation -->
+  <line x1="165" y1="106" x2="201" y2="106" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,2"/>
+  <line x1="381" y1="106" x2="381" y2="156" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,2"/>
+  <text x="295" y="103" fill="#f59e0b" font-size="9">critical path</text>
+</svg>

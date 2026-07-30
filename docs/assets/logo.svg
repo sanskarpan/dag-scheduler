@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+  <rect width="80" height="80" rx="18" fill="#4F46E5"/>
+  <!-- node A -->
+  <circle cx="20" cy="40" r="7" fill="white" opacity="0.9"/>
+  <!-- node B -->
+  <circle cx="40" cy="22" r="7" fill="white" opacity="0.9"/>
+  <!-- node C -->
+  <circle cx="40" cy="58" r="7" fill="white" opacity="0.9"/>
+  <!-- node D -->
+  <circle cx="60" cy="40" r="7" fill="white" opacity="0.9"/>
+  <!-- edges -->
+  <line x1="27" y1="37" x2="33" y2="25" stroke="white" stroke-width="2" opacity="0.6"/>
+  <line x1="27" y1="43" x2="33" y2="55" stroke="white" stroke-width="2" opacity="0.6"/>
+  <line x1="47" y1="25" x2="53" y2="37" stroke="white" stroke-width="2" opacity="0.6"/>
+  <line x1="47" y1="55" x2="53" y2="43" stroke="white" stroke-width="2" opacity="0.6"/>
+  <!-- arrow heads -->
+  <polygon points="33,25 29,30 37,28" fill="white" opacity="0.6"/>
+  <polygon points="33,55 29,50 37,52" fill="white" opacity="0.6"/>
+  <polygon points="53,37 48,35 50,43" fill="white" opacity="0.6"/>
+  <polygon points="53,43 48,45 50,37" fill="white" opacity="0.6"/>
+</svg>

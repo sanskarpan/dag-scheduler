@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="320" viewBox="0 0 900 320" font-family="'Inter',system-ui,sans-serif">
+  <rect width="900" height="320" fill="#0f172a"/>
+  <rect x="0" y="0" width="900" height="44" fill="#1e293b"/>
+  <text x="16" y="27" fill="#e2e8f0" font-size="13" font-weight="600">Worker Fleet</text>
+  <text x="113" y="27" fill="#64748b" font-size="12">3 workers registered</text>
+
+  <!-- worker-1 card -->
+  <rect x="30" y="62" width="260" height="220" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect x="30" y="62" width="260" height="44" rx="12" fill="#1e293b"/>
+  <rect x="30" y="90" width="260" height="16" fill="#1e293b"/>
+  <!-- header -->
+  <circle cx="56" cy="84" r="8" fill="#14532d"/>
+  <circle cx="56" cy="84" r="4" fill="#4ade80"/>
+  <text x="74" y="88" fill="#e2e8f0" font-size="12" font-weight="600">worker-1</text>
+  <text x="242" y="88" fill="#64748b" font-size="10" text-anchor="end">local</text>
+  <!-- heartbeat -->
+  <text x="46" y="122" fill="#64748b" font-size="10">Heartbeat</text>
+  <text x="274" y="122" fill="#4ade80" font-size="10" text-anchor="end">2s ago</text>
+  <!-- capacity bar -->
+  <text x="46" y="148" fill="#64748b" font-size="10">Capacity</text>
+  <text x="274" y="148" fill="#e2e8f0" font-size="10" text-anchor="end">3 / 4</text>
+  <rect x="46" y="154" width="228" height="8" rx="4" fill="#334155"/>
+  <rect x="46" y="154" width="171" height="8" rx="4" fill="#4f46e5"/>
+  <!-- active tasks -->
+  <text x="46" y="184" fill="#64748b" font-size="10">Active tasks</text>
+  <rect x="46" y="192" width="228" height="24" rx="6" fill="#0f172a"/>
+  <text x="58" y="208" fill="#7dd3fc" font-size="10" font-family="monospace">join (running 12s)</text>
+  <rect x="46" y="220" width="228" height="24" rx="6" fill="#0f172a"/>
+  <text x="58" y="236" fill="#7dd3fc" font-size="10" font-family="monospace">transform (running 3s)</text>
+  <rect x="46" y="248" width="228" height="24" rx="6" fill="#0f172a"/>
+  <text x="58" y="264" fill="#7dd3fc" font-size="10" font-family="monospace">validate (running 3s)</text>
+
+  <!-- worker-2 card -->
+  <rect x="320" y="62" width="260" height="220" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect x="320" y="62" width="260" height="44" rx="12" fill="#1e293b"/>
+  <rect x="320" y="90" width="260" height="16" fill="#1e293b"/>
+  <circle cx="346" cy="84" r="8" fill="#14532d"/>
+  <circle cx="346" cy="84" r="4" fill="#4ade80"/>
+  <text x="364" y="88" fill="#e2e8f0" font-size="12" font-weight="600">worker-2</text>
+  <text x="532" y="88" fill="#64748b" font-size="10" text-anchor="end">local</text>
+  <text x="336" y="122" fill="#64748b" font-size="10">Heartbeat</text>
+  <text x="564" y="122" fill="#4ade80" font-size="10" text-anchor="end">1s ago</text>
+  <text x="336" y="148" fill="#64748b" font-size="10">Capacity</text>
+  <text x="564" y="148" fill="#e2e8f0" font-size="10" text-anchor="end">0 / 4</text>
+  <rect x="336" y="154" width="228" height="8" rx="4" fill="#334155"/>
+  <text x="336" y="192" fill="#475569" font-size="10" font-style="italic">idle — no active tasks</text>
+
+  <!-- worker-3 card (stale/warn) -->
+  <rect x="610" y="62" width="260" height="220" rx="12" fill="#1e293b" stroke="#92400e" stroke-width="1"/>
+  <rect x="610" y="62" width="260" height="44" rx="12" fill="#1e293b"/>
+  <rect x="610" y="90" width="260" height="16" fill="#1e293b"/>
+  <circle cx="636" cy="84" r="8" fill="#451a03"/>
+  <circle cx="636" cy="84" r="4" fill="#f59e0b"/>
+  <text x="654" y="88" fill="#e2e8f0" font-size="12" font-weight="600">worker-3</text>
+  <text x="822" y="88" fill="#64748b" font-size="10" text-anchor="end">remote</text>
+  <text x="626" y="122" fill="#64748b" font-size="10">Heartbeat</text>
+  <text x="854" y="122" fill="#f59e0b" font-size="10" text-anchor="end">28s ago ⚠</text>
+  <text x="626" y="148" fill="#64748b" font-size="10">Capacity</text>
+  <text x="854" y="148" fill="#e2e8f0" font-size="10" text-anchor="end">1 / 8</text>
+  <rect x="626" y="154" width="228" height="8" rx="4" fill="#334155"/>
+  <rect x="626" y="154" width="28" height="8" rx="4" fill="#f59e0b" opacity="0.6"/>
+  <rect x="626" y="192" width="228" height="24" rx="6" fill="#0f172a"/>
+  <text x="638" y="208" fill="#fcd34d" font-size="10" font-family="monospace">notify (stale lease)</text>
+  <!-- Kill button -->
+  <rect x="626" y="248" width="228" height="26" rx="6" fill="#450a0a" stroke="#dc2626" stroke-width="1"/>
+  <text x="740" y="264" fill="#fca5a5" font-size="11" font-weight="600" text-anchor="middle">Kill Worker (simulate crash)</text>
+</svg>
