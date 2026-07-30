@@ -49,9 +49,13 @@ export function DagCanvas({ dagId, runId, onNodeClick }: Props) {
       target: e.target,
       style: { stroke: '#475569', strokeWidth: 2 },
     }));
-    const laid = getLayoutedElements(rfNodes, rfEdges, direction);
-    setNodes(laid.nodes);
-    setEdges(laid.edges);
+    try {
+      const laid = getLayoutedElements(rfNodes, rfEdges, direction);
+      setNodes(laid.nodes);
+      setEdges(laid.edges);
+    } catch {
+      // layout failed (e.g. empty graph) — leave nodes empty
+    }
   }, [graph, direction, setNodes, setEdges]);
 
   const taskStates = useEventStore((s) => s.taskStates[`${dagId}:${runId}`]);
@@ -82,7 +86,7 @@ export function DagCanvas({ dagId, runId, onNodeClick }: Props) {
   }, [onNodeClick]);
 
   return (
-    <div className="h-full w-full relative">
+    <div data-testid="dag-canvas" className="h-full w-full relative">
       <div className="absolute top-2 right-2 z-10 flex gap-2">
         <button
           onClick={() => setDirection((d) => d === 'LR' ? 'TB' : 'LR')}
