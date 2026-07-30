@@ -13,6 +13,10 @@
 
 [**Live Demo**](https://sanskarpan.github.io/dag-scheduler) · [**Docs**](https://sanskarpan.github.io/dag-scheduler) · [**API Reference**](docs/api.md) · [**Architecture**](docs/architecture.md)
 
+<br/>
+
+![DAG Scheduler demo — tasks transitioning from queued to running to success in real time](docs/assets/demo.svg)
+
 </div>
 
 ---
