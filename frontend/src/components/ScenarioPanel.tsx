@@ -34,7 +34,7 @@ export function ScenarioPanel() {
   const metricsData = metrics as Record<string, unknown> | undefined;
 
   return (
-    <div className="p-4 space-y-6">
+    <div data-testid="scenario-panel" className="p-4 space-y-6">
       {/* Scenario runner */}
       <div>
         <h2 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-3">Scenarios</h2>

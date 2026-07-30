@@ -6,7 +6,7 @@ export function WorkerFleet() {
   const workerList = workers as any[];
 
   return (
-    <div className="p-4">
+    <div data-testid="worker-fleet" className="p-4">
       <h2 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-3">Worker Fleet</h2>
       {workerList.length === 0 && (
         <div className="text-slate-500 text-sm">

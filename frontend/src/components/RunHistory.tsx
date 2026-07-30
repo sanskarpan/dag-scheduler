@@ -22,6 +22,7 @@ export function RunHistory({ dagId, onSelect, selected }: Props) {
       {[...(runs as Record<string, unknown>[])].reverse().map((run) => (
         <button
           key={run['RunID'] as string}
+          data-testid="run-item"
           onClick={() => onSelect(run['RunID'] as string)}
           className={`text-left px-3 py-2 rounded-lg text-xs transition-colors ${
             selected === (run['RunID'] as string)

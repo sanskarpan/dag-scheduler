@@ -96,6 +96,7 @@ function AppInner() {
           {(['canvas', 'grid', 'gantt', 'workers', 'scenarios'] as View[]).map((v) => (
             <button
               key={v}
+              data-testid={`view-${v}`}
               onClick={() => setView(v)}
               className={`w-full text-left px-3 py-1.5 rounded text-xs capitalize transition-colors ${
                 view === v ? 'bg-sky-900 text-sky-200' : 'text-slate-400 hover:bg-slate-800'
@@ -115,6 +116,7 @@ function AppInner() {
             <>
               <span className="font-mono font-medium text-sky-300 text-sm">{selectedDag}</span>
               <button
+                data-testid="trigger-btn"
                 onClick={() => triggerRun.mutate(undefined)}
                 disabled={triggerRun.isPending}
                 className="px-3 py-1 text-xs bg-sky-700 hover:bg-sky-600 rounded disabled:opacity-50"
@@ -122,6 +124,7 @@ function AppInner() {
                 <Play className="w-3 h-3 inline mr-1" />Trigger Run
               </button>
               <button
+                data-testid="pause-btn"
                 onClick={() => isPaused ? unpauseDag.mutate() : pauseDag.mutate()}
                 className="px-3 py-1 text-xs bg-slate-700 hover:bg-slate-600 rounded"
               >

@@ -20,10 +20,11 @@ export function DagList({ onSelect, selected }: Props) {
   if (isLoading) return <div className="text-slate-400 p-4">Loading...</div>;
 
   return (
-    <div className="flex flex-col gap-1 p-2">
+    <div data-testid="dag-list" className="flex flex-col gap-1 p-2">
       {dags.map((d) => (
         <button
           key={d.dag_id}
+          data-testid="dag-item"
           onClick={() => onSelect(d.dag_id)}
           className={clsx(
             'text-left px-3 py-2 rounded-lg text-sm transition-colors',
