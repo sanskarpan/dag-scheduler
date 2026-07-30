@@ -96,29 +96,37 @@ jobs:
         with:
           bun-version: "1.2"
 
-      - name: Start server
+      - name: Start API server
         run: |
           go build -o ./bin/server ./cmd/server
-          ./bin/server --port=18080 --dag-dir=./dags &
+          ./bin/server --port=8080 --dag-dir=./dags &
           echo "SERVER_PID=$!" >> $GITHUB_ENV
+          sleep 2
+
+      - name: Build and start frontend
+        working-directory: frontend
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          bunx vite preview --port 5173 &
+          echo "FRONTEND_PID=$!" >> $GITHUB_ENV
           sleep 2
 
       - name: Install Playwright
         working-directory: frontend
-        run: |
-          bun install --frozen-lockfile
-          bunx playwright install chromium --with-deps
+        run: bunx playwright install chromium --with-deps
 
       - name: Run E2E tests
         working-directory: frontend
         env:
-          BASE_URL: http://localhost:18080
-          VITE_API_BASE: http://localhost:18080/api/v1
+          BASE_URL: http://localhost:5173
         run: bunx playwright test
 
-      - name: Stop server
+      - name: Stop servers
         if: always()
-        run: kill $SERVER_PID || true
+        run: |
+          kill $SERVER_PID || true
+          kill $FRONTEND_PID || true
 
       - name: Upload Playwright report
         if: always()

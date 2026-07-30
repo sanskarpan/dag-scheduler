@@ -172,7 +172,7 @@ func (s *SQLiteStore) LatestDagRun(_ context.Context, dagID string) (*DagRun, er
 	r.StartedAt, _ = time.Parse(time.RFC3339Nano, startStr.String)
 	r.EndedAt = parseOptTime(endStr.String)
 	if confStr.Valid {
-		json.Unmarshal([]byte(confStr.String), &r.Conf) //nolint:errcheck
+		_ = json.Unmarshal([]byte(confStr.String), &r.Conf) //nolint:errcheck
 	}
 	return &r, nil
 }
@@ -367,7 +367,7 @@ func (s *SQLiteStore) TransitionTask(_ context.Context, key TaskInstanceKey, to 
 
 func (s *SQLiteStore) CountRunningOrQueued(_ context.Context) int {
 	var n int
-	s.db.QueryRow(`SELECT COUNT(*) FROM task_instances WHERE state IN (?,?)`,
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM task_instances WHERE state IN (?,?)`,
 		string(state.StateRunning), string(state.StateQueued)).Scan(&n)
 	return n
 }
@@ -401,7 +401,7 @@ func (s *SQLiteStore) AppendLog(_ context.Context, key TaskInstanceKey, line str
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var seq int
-	s.db.QueryRow(`SELECT COALESCE(MAX(seq)+1,0) FROM task_logs WHERE dag_id=? AND run_id=? AND task_id=?`,
+	_ = s.db.QueryRow(`SELECT COALESCE(MAX(seq)+1,0) FROM task_logs WHERE dag_id=? AND run_id=? AND task_id=?`,
 		key.DagID, key.RunID, key.TaskID).Scan(&seq)
 	_, err := s.db.Exec(`INSERT INTO task_logs (dag_id,run_id,task_id,seq,line) VALUES (?,?,?,?,?)`,
 		key.DagID, key.RunID, key.TaskID, seq, line)
@@ -523,7 +523,7 @@ func scanRun(row *sql.Row) (*DagRun, error) {
 	r.StartedAt, _ = time.Parse(time.RFC3339Nano, startStr.String)
 	r.EndedAt = parseOptTime(endStr.String)
 	if confStr.Valid {
-		json.Unmarshal([]byte(confStr.String), &r.Conf)
+		_ = json.Unmarshal([]byte(confStr.String), &r.Conf)
 	}
 	return &r, nil
 }
@@ -543,7 +543,7 @@ func scanRuns(rows *sql.Rows) ([]*DagRun, error) {
 		r.StartedAt, _ = time.Parse(time.RFC3339Nano, startStr.String)
 		r.EndedAt = parseOptTime(endStr.String)
 		if confStr.Valid {
-			json.Unmarshal([]byte(confStr.String), &r.Conf)
+			_ = json.Unmarshal([]byte(confStr.String), &r.Conf)
 		}
 		out = append(out, &r)
 	}

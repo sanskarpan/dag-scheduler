@@ -2,7 +2,6 @@ package dag
 
 import (
 	"fmt"
-	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -66,30 +65,3 @@ func applyDefaultArgs(d *DAG) {
 	}
 }
 
-func (d *DAG) getRetries(t *TaskDef) int {
-	if t.Retries != nil {
-		return *t.Retries
-	}
-	return 0
-}
-
-func (d *DAG) getRetryDelay(t *TaskDef) time.Duration {
-	if t.RetryDelay != nil {
-		return *t.RetryDelay
-	}
-	return 30 * time.Second
-}
-
-func (d *DAG) getRetryBackoff(t *TaskDef) bool {
-	if t.RetryBackoff != nil {
-		return *t.RetryBackoff
-	}
-	return false
-}
-
-func (d *DAG) getRetryBackoffMax(t *TaskDef) time.Duration {
-	if t.RetryBackoffMax != nil {
-		return *t.RetryBackoffMax
-	}
-	return 10 * time.Minute
-}

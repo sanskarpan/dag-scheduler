@@ -7,8 +7,6 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
-var cronParser = cron.NewParser(cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
-
 func (d *DAG) NextSchedule(after time.Time) time.Time {
 	if d.Schedule == "" {
 		return time.Time{}
