@@ -7,6 +7,7 @@ A production-grade DAG orchestration engine in Go. Cron scheduling, 11 trigger r
 [![CI](https://github.com/sanskarpan/dag-scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/sanskarpan/dag-scheduler/actions/workflows/ci.yml)
 [![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Go Reference](https://pkg.go.dev/badge/github.com/sanskarpan/dag-scheduler.svg)](https://pkg.go.dev/github.com/sanskarpan/dag-scheduler)
 
 ```bash
 # server + 2 workers + UI — everything in one command

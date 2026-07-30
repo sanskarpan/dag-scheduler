@@ -9,6 +9,7 @@
 [![CI](https://github.com/sanskarpan/dag-scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/sanskarpan/dag-scheduler/actions/workflows/ci.yml)
 [![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Go Reference](https://pkg.go.dev/badge/github.com/sanskarpan/dag-scheduler.svg)](https://pkg.go.dev/github.com/sanskarpan/dag-scheduler)
 
 [**Live Demo**](https://sanskarpan.github.io/dag-scheduler) · [**Docs**](https://sanskarpan.github.io/dag-scheduler) · [**API Reference**](docs/api.md) · [**Architecture**](docs/architecture.md)
 
