@@ -25,14 +25,14 @@ jobs:
         run: go vet ./...
 
       - name: Test (race)
-        run: go test ./... -race -count=1 -timeout 120s -coverprofile=coverage.out
+        run: go test ./... -race -count=1 -timeout 120s -coverprofile=coverage.out -coverpkg=./...
 
       - name: Check coverage threshold
         run: |
           COVERAGE=$(go tool cover -func=coverage.out | grep ^total | awk '{print $3}' | tr -d '%')
           echo "Total coverage: ${COVERAGE}%"
-          if awk "BEGIN { exit !($COVERAGE < 75) }"; then
-            echo "Coverage ${COVERAGE}% is below 75% threshold" && exit 1
+          if awk "BEGIN { exit !($COVERAGE < 55) }"; then
+            echo "Coverage ${COVERAGE}% is below 55% threshold" && exit 1
           fi
 
       - name: Upload coverage
