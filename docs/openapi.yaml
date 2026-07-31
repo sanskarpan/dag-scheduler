@@ -1,0 +1,1195 @@
+openapi: "3.1.0"
+
+info:
+  title: DAG Scheduler API
+  version: "1.0.0"
+  description: |
+    REST API for the DAG Scheduler — a production-grade directed-acyclic-graph
+    workflow engine built in Go. All `/api/v1` routes require an API key when
+    the server is started with `--api-key` (or `SCHEDULER_API_KEY` env var).
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+security:
+  - ApiKeyHeader: []
+  - BearerToken: []
+
+components:
+  securitySchemes:
+    ApiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    BearerToken:
+      type: http
+      scheme: bearer
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: dag not found
+
+    DagSummary:
+      type: object
+      required: [dag_id, schedule, paused]
+      properties:
+        dag_id:
+          type: string
+          example: my_pipeline
+        description:
+          type: string
+          example: Nightly ETL pipeline
+        schedule:
+          type: string
+          example: "0 2 * * *"
+        paused:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+
+    DagFull:
+      type: object
+      description: Full DAG definition as parsed from YAML
+      properties:
+        dag_id:
+          type: string
+        description:
+          type: string
+        schedule:
+          type: string
+        start_date:
+          type: string
+          format: date-time
+        paused:
+          type: boolean
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskDef"
+
+    TaskDef:
+      type: object
+      required: [task_id, operator]
+      properties:
+        task_id:
+          type: string
+        operator:
+          type: string
+          enum: [bash, python, http, sensor, noop]
+        depends_on:
+          type: array
+          items:
+            type: string
+        trigger_rule:
+          type: string
+          enum: [all_success, all_failed, all_done, one_success, one_failed, none_failed, none_skipped]
+        retries:
+          type: integer
+          minimum: 0
+        pool:
+          type: string
+
+    GraphResponse:
+      type: object
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GraphNode"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/GraphEdge"
+
+    GraphNode:
+      type: object
+      required: [id, type, operator]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          example: task
+        operator:
+          type: string
+        trigger_rule:
+          type: string
+        state:
+          type: string
+          $ref: "#/components/schemas/TaskState"
+
+    GraphEdge:
+      type: object
+      required: [source, target]
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+
+    DagRun:
+      type: object
+      required: [dag_id, run_id, logical_date, state, run_type]
+      properties:
+        dag_id:
+          type: string
+        run_id:
+          type: string
+          example: manual__2026-07-31T08:00:00Z
+        logical_date:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum: [running, success, failed, queued]
+        run_type:
+          type: string
+          enum: [manual, scheduled, backfill]
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        conf:
+          type: object
+          additionalProperties: true
+
+    RunWithTasks:
+      type: object
+      required: [run, tasks]
+      properties:
+        run:
+          $ref: "#/components/schemas/DagRun"
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskInstance"
+
+    TaskState:
+      type: string
+      enum:
+        - none
+        - scheduled
+        - queued
+        - running
+        - success
+        - failed
+        - upstream_failed
+        - skipped
+        - up_for_retry
+        - up_for_reschedule
+        - deferred
+
+    TaskInstance:
+      type: object
+      required: [dag_id, run_id, task_id, state, operator]
+      properties:
+        dag_id:
+          type: string
+        run_id:
+          type: string
+        task_id:
+          type: string
+        try_number:
+          type: integer
+        state:
+          $ref: "#/components/schemas/TaskState"
+        operator:
+          type: string
+        pool:
+          type: string
+        priority:
+          type: integer
+        queued_at:
+          type: string
+          format: date-time
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        duration:
+          type: integer
+          description: Duration in milliseconds
+        reason:
+          type: string
+          nullable: true
+        worker_id:
+          type: string
+
+    Pool:
+      type: object
+      required: [name, slots]
+      properties:
+        name:
+          type: string
+        slots:
+          type: integer
+          minimum: 1
+
+    PoolStats:
+      type: object
+      additionalProperties:
+        type: object
+        properties:
+          Used:
+            type: integer
+          Total:
+            type: integer
+
+    Worker:
+      type: object
+      properties:
+        id:
+          type: string
+        address:
+          type: string
+        state:
+          type: string
+          enum: [idle, busy, offline]
+        last_heartbeat:
+          type: string
+          format: date-time
+        running_tasks:
+          type: integer
+        capacity:
+          type: integer
+
+    DeadLetterEntry:
+      type: object
+      properties:
+        key:
+          type: object
+          properties:
+            DagID:
+              type: string
+            RunID:
+              type: string
+            TaskID:
+              type: string
+            TryNumber:
+              type: integer
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    Metrics:
+      type: object
+      properties:
+        queue_pending:
+          type: integer
+        queue_in_flight:
+          type: integer
+        running_tasks:
+          type: integer
+        active_runs:
+          type: integer
+        total_dags:
+          type: integer
+        pools:
+          $ref: "#/components/schemas/PoolStats"
+
+    BackfillResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: created
+        count:
+          type: integer
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DagRun"
+
+    ValidationStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: valid
+        error:
+          type: string
+
+paths:
+  # ── Health & observability ───────────────────────────────────────────────────
+  /healthz:
+    get:
+      operationId: healthz
+      summary: Liveness probe
+      description: Returns 200 when the process is alive and the store is reachable. Returns 503 when the store is unavailable.
+      security: []
+      tags: [Observability]
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        "503":
+          description: Store unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /readyz:
+    get:
+      operationId: readyz
+      summary: Readiness probe
+      description: Returns 200 when the scheduler has completed its first tick and is ready to serve traffic.
+      security: []
+      tags: [Observability]
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ready
+        "503":
+          description: Not yet ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: not ready
+
+  /metrics:
+    get:
+      operationId: prometheusMetrics
+      summary: Prometheus metrics
+      description: Exposes runtime metrics in Prometheus text exposition format.
+      security: []
+      tags: [Observability]
+      responses:
+        "200":
+          description: Prometheus metrics text
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  # ── DAGs ────────────────────────────────────────────────────────────────────
+  /api/v1/dags:
+    get:
+      operationId: listDags
+      summary: List all DAGs
+      tags: [DAGs]
+      responses:
+        "200":
+          description: List of DAG summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DagSummary"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/validate:
+    post:
+      operationId: validateDag
+      summary: Validate a DAG YAML definition
+      description: Parse and validate a DAG YAML payload without registering it.
+      tags: [DAGs]
+      requestBody:
+        required: true
+        content:
+          application/x-yaml:
+            schema:
+              type: string
+              description: DAG YAML definition
+      responses:
+        "200":
+          description: Valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationStatus"
+        "400":
+          description: Invalid YAML or schema error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationStatus"
+
+  /api/v1/dags/reload:
+    post:
+      operationId: reloadDags
+      summary: Reload DAGs from disk
+      description: Rescans the configured `--dag-dir` and registers any new or changed DAG files.
+      tags: [DAGs]
+      responses:
+        "200":
+          description: Reloaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  dag_dir:
+                    type: string
+        "500":
+          description: Reload failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}:
+    get:
+      operationId: getDag
+      summary: Get DAG definition
+      tags: [DAGs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full DAG definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DagFull"
+        "404":
+          description: DAG not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/graph:
+    get:
+      operationId: getDagGraph
+      summary: Get DAG task graph
+      description: Returns nodes and edges for rendering the DAG. Pass `run_id` to include per-task state.
+      tags: [DAGs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: run_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional run ID to overlay task states on the graph
+      responses:
+        "200":
+          description: Graph nodes and edges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GraphResponse"
+        "404":
+          description: DAG not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/trigger:
+    post:
+      operationId: triggerRun
+      summary: Trigger a manual DAG run
+      tags: [DAGs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: Optional run configuration passed as `conf`
+      responses:
+        "201":
+          description: Run created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DagRun"
+        "400":
+          description: DAG not found or invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/pause:
+    post:
+      operationId: pauseDag
+      summary: Pause a DAG
+      description: Prevents the scheduler from creating new runs for this DAG. Existing runs continue.
+      tags: [DAGs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paused
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paused:
+                    type: boolean
+                    example: true
+        "404":
+          description: DAG not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/unpause:
+    post:
+      operationId: unpauseDag
+      summary: Unpause a DAG
+      tags: [DAGs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Unpaused
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paused:
+                    type: boolean
+                    example: false
+        "404":
+          description: DAG not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/backfill:
+    post:
+      operationId: backfill
+      summary: Backfill DAG runs for a date range
+      description: Creates one run per day (inclusive) between `start_date` and `end_date`.
+      tags: [DAGs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [start_date, end_date]
+              properties:
+                start_date:
+                  type: string
+                  format: date
+                  example: "2026-01-01"
+                end_date:
+                  type: string
+                  format: date
+                  example: "2026-01-07"
+      responses:
+        "201":
+          description: Backfill runs created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackfillResponse"
+        "400":
+          description: Invalid date range or missing body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: DAG not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  # ── Runs ─────────────────────────────────────────────────────────────────────
+  /api/v1/dags/{dagId}/runs:
+    get:
+      operationId: listRuns
+      summary: List runs for a DAG
+      tags: [Runs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 1000
+      responses:
+        "200":
+          description: List of runs, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DagRun"
+
+  /api/v1/dags/{dagId}/runs/{runId}:
+    get:
+      operationId: getRun
+      summary: Get a run with its task instances
+      tags: [Runs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Run and its task instances
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunWithTasks"
+        "404":
+          description: Run not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteRun
+      summary: Cancel a run
+      description: Marks the run as failed and transitions all non-terminal tasks to failed. History is preserved.
+      tags: [Runs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Run cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: deleted
+        "404":
+          description: Run not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/runs/{runId}/clear:
+    post:
+      operationId: clearRun
+      summary: Clear a run
+      description: Resets all task instances to `none` so the scheduler re-executes them from scratch.
+      tags: [Runs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Run cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: cleared
+        "404":
+          description: Run not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/runs/{runId}/xcom:
+    get:
+      operationId: getXCom
+      summary: Get XCom values for a run
+      description: Returns cross-communication values pushed by tasks during this run.
+      tags: [Runs]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: XCom values keyed by task_id then key
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+                  additionalProperties:
+                    type: string
+                    format: byte
+
+  # ── Task instances ───────────────────────────────────────────────────────────
+  /api/v1/dags/{dagId}/runs/{runId}/tasks/{taskId}:
+    get:
+      operationId: getTaskInstance
+      summary: Get a task instance
+      tags: [Tasks]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task instance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskInstance"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/runs/{runId}/tasks/{taskId}/logs:
+    get:
+      operationId: getTaskLogs
+      summary: Stream task logs (SSE)
+      description: Server-Sent Events stream of log lines. Use `Accept: text/event-stream` to receive live updates while the task is running.
+      tags: [Tasks]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Log lines (SSE or JSON array)
+          content:
+            text/event-stream:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+
+  /api/v1/dags/{dagId}/runs/{runId}/tasks/{taskId}/clear:
+    post:
+      operationId: clearTask
+      summary: Clear a single task instance
+      description: Resets this task to `none` so the scheduler re-runs it without affecting sibling tasks.
+      tags: [Tasks]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: cleared
+                  task_id:
+                    type: string
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/dags/{dagId}/runs/{runId}/tasks/{taskId}/mark:
+    post:
+      operationId: markTask
+      summary: Manually mark a task state
+      description: Force-sets a non-terminal task to `success`, `failed`, or `skipped`.
+      tags: [Tasks]
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state]
+              properties:
+                state:
+                  type: string
+                  enum: [success, failed, skipped]
+      responses:
+        "200":
+          description: Task marked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: marked
+        "400":
+          description: Invalid state value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Task already in terminal state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  # ── Workers ──────────────────────────────────────────────────────────────────
+  /api/v1/workers:
+    get:
+      operationId: listWorkers
+      summary: List registered remote workers
+      tags: [Workers]
+      responses:
+        "200":
+          description: List of workers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Worker"
+
+  # ── Pools ────────────────────────────────────────────────────────────────────
+  /api/v1/pools:
+    get:
+      operationId: listPools
+      summary: List resource pool stats
+      tags: [Pools]
+      responses:
+        "200":
+          description: Pool utilisation stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoolStats"
+    post:
+      operationId: createPool
+      summary: Create or update a resource pool
+      tags: [Pools]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Pool"
+      responses:
+        "201":
+          description: Pool created or updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pool"
+        "400":
+          description: Missing name or invalid slot count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  # ── Dead letter ───────────────────────────────────────────────────────────────
+  /api/v1/deadletter:
+    get:
+      operationId: listDeadLetter
+      summary: List dead-letter queue entries
+      description: Tasks that exhausted all retries land here for manual inspection and replay.
+      tags: [Dead Letter]
+      responses:
+        "200":
+          description: Dead-letter entries, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeadLetterEntry"
+
+  /api/v1/deadletter/{key}/replay:
+    post:
+      operationId: replayDeadLetter
+      summary: Replay a dead-letter task
+      description: |
+        Removes the entry from the dead-letter queue and resets the task instance
+        to `none` so the scheduler will pick it up again.
+        The `key` path parameter uses the format `{dagId}/{runId}/{taskId}/{tryNumber}`.
+      tags: [Dead Letter]
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+          example: my_pipeline/manual__2026-07-31T08:00:00Z/extract/0
+      responses:
+        "200":
+          description: Replayed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: replayed
+                  key:
+                    type: string
+        "400":
+          description: Invalid key format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  # ── Metrics & scenarios ────────────────────────────────────────────────────
+  /api/v1/metrics:
+    get:
+      operationId: getMetrics
+      summary: Get live scheduler metrics (JSON)
+      description: Returns queue depth, pool utilisation, and run counts as JSON. See `/metrics` for the Prometheus scrape endpoint.
+      tags: [Observability]
+      responses:
+        "200":
+          description: Live metrics snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Metrics"
+
+  /api/v1/scenarios:
+    get:
+      operationId: listScenarios
+      summary: List available demo scenarios
+      tags: [Scenarios]
+      responses:
+        "200":
+          description: Scenario names
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+
+  /api/v1/scenarios/{name}/run:
+    post:
+      operationId: runScenario
+      summary: Execute a demo scenario
+      tags: [Scenarios]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Scenario run created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DagRun"
+        "400":
+          description: Unknown scenario name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+tags:
+  - name: Observability
+    description: Health probes and metrics
+  - name: DAGs
+    description: DAG registration and control
+  - name: Runs
+    description: DAG run lifecycle management
+  - name: Tasks
+    description: Task instance inspection and control
+  - name: Workers
+    description: Remote worker fleet management
+  - name: Pools
+    description: Resource pool configuration
+  - name: Dead Letter
+    description: Failed task recovery queue
+  - name: Scenarios
+    description: Demo and test scenario triggers

@@ -31,8 +31,8 @@ jobs:
         run: |
           COVERAGE=$(go tool cover -func=coverage.out | grep ^total | awk '{print $3}' | tr -d '%')
           echo "Total coverage: ${COVERAGE}%"
-          if awk "BEGIN { exit !($COVERAGE < 50) }"; then
-            echo "Coverage ${COVERAGE}% is below 50% threshold" && exit 1
+          if awk "BEGIN { exit !($COVERAGE < 75) }"; then
+            echo "Coverage ${COVERAGE}% is below 75% threshold" && exit 1
           fi
 
       - name: Upload coverage

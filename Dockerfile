@@ -31,6 +31,9 @@ COPY dags/ /dags/
 
 EXPOSE 8080
 
+HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["/server", "--healthcheck"]
+
 ENTRYPOINT ["/server"]
 CMD ["--dag-dir=/dags", "--port=8080"]
 

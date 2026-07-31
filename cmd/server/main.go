@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -29,7 +31,17 @@ func main() {
 	apiKey := flag.String("api-key", os.Getenv("SCHEDULER_API_KEY"), "API key (or SCHEDULER_API_KEY env var)")
 	corsOrigin := flag.String("cors-origin", os.Getenv("CORS_ORIGIN"), "allowed CORS origin (e.g. https://app.example.com; empty = same-origin only)")
 	logFmt := flag.String("log-format", "text", "log format: text|json")
+	healthcheck := flag.Bool("healthcheck", false, "run a single health check against the local server and exit (used by Docker HEALTHCHECK)")
 	flag.Parse()
+
+	// Docker HEALTHCHECK mode: probe /healthz and exit 0/1.
+	if *healthcheck {
+		resp, err := http.Get(fmt.Sprintf("http://localhost:%d/healthz", *port))
+		if err != nil || resp.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 
 	// ── Structured logging ───────────────────────────────────────────────────
 	var handler slog.Handler
