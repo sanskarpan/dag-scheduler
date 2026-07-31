@@ -7,6 +7,7 @@ import { LogViewer } from './LogViewer';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { toast } from './Toast';
+import { X, TerminalSquare, RefreshCw, CheckCircle, XCircle } from 'lucide-react';
 
 interface Props {
   dagId: string;
@@ -25,9 +26,7 @@ export function TaskDrawer({ dagId, runId, taskId, onClose }: Props) {
   const qc = useQueryClient();
 
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose(); }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -46,103 +45,101 @@ export function TaskDrawer({ dagId, runId, taskId, onClose }: Props) {
     }
   }
 
+  const stateColor = taskInstance ? (STATE_HEX[taskInstance.State] ?? '#2a3a4e') : '#2a3a4e';
+
   return (
-    <div data-testid="task-drawer" className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+    <div data-testid="task-drawer" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', justifyContent: 'flex-end' }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }} />
       <div
         ref={drawerRef}
-        className="relative w-96 bg-slate-900 border-l border-slate-700 flex flex-col overflow-y-auto shadow-2xl"
+        className="drawer-enter"
+        style={{
+          position: 'relative', width: 400,
+          background: 'var(--color-bg-surface)',
+          borderLeft: '1px solid var(--color-border)',
+          display: 'flex', flexDirection: 'column', overflow: 'hidden',
+          boxShadow: '-24px 0 80px rgba(0,0,0,0.6)',
+        }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700 sticky top-0 bg-slate-900 z-10">
-          <div>
-            <div className="text-xs text-slate-500 font-mono">{dagId} / {runId}</div>
-            <div className="font-mono font-bold text-slate-100">{taskId}</div>
-          </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
-        </div>
-
-        {isLoading && <div className="p-4 text-slate-400">Loading...</div>}
-
-        {taskInstance && (
-          <div className="flex-1 p-4 space-y-4">
-            {/* State badge */}
-            <div className="flex items-center gap-2">
-              <div
-                className="w-3 h-3 rounded-full flex-shrink-0"
-                style={{ backgroundColor: STATE_HEX[taskInstance.State] ?? '#475569' }}
-              />
-              <span className="font-mono text-sm text-slate-100">{taskInstance.State}</span>
-              {taskInstance.Reason && (
-                <span className="text-xs text-slate-400 truncate">— {taskInstance.Reason}</span>
-              )}
+        <div style={{
+          padding: '14px 16px', borderBottom: '1px solid var(--color-border)',
+          display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
+          background: 'var(--color-bg-elevated)', flexShrink: 0,
+        }}>
+          <div style={{ minWidth: 0, flex: 1, marginRight: 8 }}>
+            <div style={{ fontSize: 10, color: 'var(--color-text-muted)', fontFamily: 'var(--font-mono)', marginBottom: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {dagId} / {runId.replace(/^(scheduled__|manual__)/, '').substring(0, 14)}
             </div>
-
-            {/* Timings */}
-            <Section title="Timings">
-              {taskInstance.QueuedAt && <Row label="Queued" value={formatRelativeTime(taskInstance.QueuedAt)} />}
-              {taskInstance.StartedAt && <Row label="Started" value={formatRelativeTime(taskInstance.StartedAt)} />}
-              {taskInstance.EndedAt && <Row label="Ended" value={formatRelativeTime(taskInstance.EndedAt)} />}
-              {taskInstance.Duration > 0 && <Row label="Duration" value={formatDuration(taskInstance.Duration)} />}
-              {taskInstance.TryNumber > 0 && (
-                <Row label="Try" value={`${taskInstance.TryNumber} / ${taskInstance.MaxRetries}`} />
-              )}
-            </Section>
-
-            {/* Config */}
-            <Section title="Config">
-              <Row label="Operator" value={taskInstance.Operator} />
-              <Row label="Pool" value={taskInstance.Pool} />
-              <Row label="Priority" value={String(taskInstance.Priority)} />
-            </Section>
-
-            {/* Trigger rule trace */}
-            {trace && <TriggerTracePanel trace={trace} />}
-
-            {/* Actions */}
-            <Section title="Actions">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => setShowLogs((v) => !v)}
-                  className="px-3 py-1.5 text-xs bg-slate-700 hover:bg-slate-600 rounded transition-colors text-slate-200"
-                >
-                  {showLogs ? 'Hide Logs' : 'View Logs'}
-                </button>
-                <button
-                  disabled={actionBusy}
-                  onClick={() => doAction('Clear Task', () => api.clearTask(dagId, runId, taskId))}
-                  className="px-3 py-1.5 text-xs bg-amber-800 hover:bg-amber-700 disabled:opacity-50 rounded transition-colors text-amber-100"
-                >
-                  Clear Task
-                </button>
-                <button
-                  disabled={actionBusy}
-                  onClick={() => doAction('Mark Success', () => api.markTask(dagId, runId, taskId, 'success'))}
-                  className="px-3 py-1.5 text-xs bg-green-800 hover:bg-green-700 disabled:opacity-50 rounded transition-colors text-green-100"
-                >
-                  Mark Success
-                </button>
-                <button
-                  disabled={actionBusy}
-                  onClick={() => doAction('Mark Failed', () => api.markTask(dagId, runId, taskId, 'failed'))}
-                  className="px-3 py-1.5 text-xs bg-red-800 hover:bg-red-700 disabled:opacity-50 rounded transition-colors text-red-100"
-                >
-                  Mark Failed
-                </button>
-              </div>
-            </Section>
-            {showLogs && (
-              <div className="h-48 border border-slate-700 rounded overflow-hidden">
-                <LogViewer
-                  dagId={dagId}
-                  runId={runId}
-                  taskId={taskId}
-                  follow={taskInstance?.State === 'running'}
-                />
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {taskId}
+            </div>
+            {taskInstance && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 7 }}>
+                <div style={{ width: 8, height: 8, borderRadius: '50%', background: stateColor, flexShrink: 0 }} />
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: stateColor }}>
+                  {taskInstance.State.replace(/_/g, ' ')}
+                </span>
+                {taskInstance.Reason && (
+                  <span style={{ fontSize: 10.5, color: 'var(--color-text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    — {taskInstance.Reason}
+                  </span>
+                )}
               </div>
             )}
           </div>
-        )}
+          <button
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: 4, borderRadius: 4, display: 'flex', alignItems: 'center', flexShrink: 0 }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
+          {isLoading && (
+            <div style={{ padding: 20, fontSize: 12, color: 'var(--color-text-muted)' }}>Loading...</div>
+          )}
+          {taskInstance && (
+            <div style={{ padding: 16 }}>
+              <Section title="Timing">
+                {taskInstance.QueuedAt && <Row label="Queued" value={formatRelativeTime(taskInstance.QueuedAt)} />}
+                {taskInstance.StartedAt && <Row label="Started" value={formatRelativeTime(taskInstance.StartedAt)} />}
+                {taskInstance.EndedAt && <Row label="Ended" value={formatRelativeTime(taskInstance.EndedAt)} />}
+                {taskInstance.Duration > 0 && <Row label="Duration" value={formatDuration(taskInstance.Duration)} />}
+                {taskInstance.TryNumber > 0 && <Row label="Attempt" value={`${taskInstance.TryNumber} / ${taskInstance.MaxRetries}`} />}
+              </Section>
+
+              <Section title="Config">
+                <Row label="Operator" value={taskInstance.Operator} />
+                <Row label="Pool" value={taskInstance.Pool} />
+                <Row label="Priority" value={String(taskInstance.Priority)} />
+                {taskInstance.WorkerID && <Row label="Worker" value={taskInstance.WorkerID} />}
+              </Section>
+
+              {trace && <TriggerTraceSection trace={trace} />}
+
+              <div style={{ marginTop: 16 }}>
+                <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>
+                  Actions
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <ActionBtn icon={<TerminalSquare size={11} />} label={showLogs ? 'Hide Logs' : 'Logs'} onClick={() => setShowLogs((v) => !v)} active={showLogs} />
+                  <ActionBtn icon={<RefreshCw size={11} />} label="Clear" onClick={() => doAction('Clear Task', () => api.clearTask(dagId, runId, taskId))} disabled={actionBusy} variant="warn" />
+                  <ActionBtn icon={<CheckCircle size={11} />} label="Success" onClick={() => doAction('Mark Success', () => api.markTask(dagId, runId, taskId, 'success'))} disabled={actionBusy} variant="success" />
+                  <ActionBtn icon={<XCircle size={11} />} label="Failed" onClick={() => doAction('Mark Failed', () => api.markTask(dagId, runId, taskId, 'failed'))} disabled={actionBusy} variant="danger" />
+                </div>
+              </div>
+
+              {showLogs && (
+                <div style={{ marginTop: 14, height: 220, border: '1px solid var(--color-border)', borderRadius: 4, overflow: 'hidden' }}>
+                  <LogViewer dagId={dagId} runId={runId} taskId={taskId} follow={taskInstance?.State === 'running'} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -150,46 +147,87 @@ export function TaskDrawer({ dagId, runId, taskId, onClose }: Props) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div>
-      <div className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-2">{title}</div>
-      <div className="space-y-1">{children}</div>
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 7 }}>
+        {title}
+      </div>
+      <div style={{ background: 'var(--color-bg-elevated)', borderRadius: 4, border: '1px solid var(--color-border)', overflow: 'hidden' }}>
+        {children}
+      </div>
     </div>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between text-xs">
-      <span className="text-slate-400">{label}</span>
-      <span className="text-slate-200 font-mono">{value}</span>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px', borderBottom: '1px solid var(--color-border-muted)' }}>
+      <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{label}</span>
+      <span style={{ fontSize: 11, color: 'var(--color-text-primary)', fontFamily: 'var(--font-mono)' }}>{value}</span>
     </div>
   );
 }
 
-function TriggerTracePanel({ trace }: { trace: TriggerTrace }) {
+function TriggerTraceSection({ trace }: { trace: TriggerTrace }) {
   return (
-    <div className="bg-slate-800 rounded p-3 text-xs font-mono space-y-1">
-      <div className="text-slate-400 uppercase text-[10px] tracking-wider mb-2">Trigger Rule Trace</div>
-      <div><span className="text-slate-500">rule:</span> <span className="text-sky-300">{trace.rule}</span></div>
-      <div>
-        <span className="text-slate-500">decision:</span>{' '}
-        <span className={decisionColor(trace.decision)}>{trace.decision}</span>
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 7 }}>
+        Trigger Trace
       </div>
-      <div className="mt-2 text-slate-500">counts:</div>
-      {Object.entries(trace.counts).map(([k, v]) => (
-        <div key={k} className="pl-2">
-          <span className="text-slate-500">{k}:</span> <span className="text-slate-200">{String(v)}</span>
+      <div style={{ background: 'var(--color-bg-elevated)', borderRadius: 4, border: '1px solid var(--color-border)', padding: '10px 12px', fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+        <div style={{ display: 'flex', gap: 10, marginBottom: 5 }}>
+          <span style={{ color: 'var(--color-text-muted)' }}>rule</span>
+          <span style={{ color: 'var(--color-accent)' }}>{trace.rule}</span>
         </div>
-      ))}
+        <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
+          <span style={{ color: 'var(--color-text-muted)' }}>decision</span>
+          <span style={{ color: decisionColor(trace.decision) }}>{trace.decision}</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3 }}>
+          {Object.entries(trace.counts).map(([k, v]) => (
+            <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 7px', background: 'rgba(255,255,255,0.025)', borderRadius: 3 }}>
+              <span style={{ color: 'var(--color-text-muted)', fontSize: 10 }}>{k}</span>
+              <span style={{ color: 'var(--color-text-primary)', fontSize: 10 }}>{String(v)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
+  );
+}
+
+function ActionBtn({ icon, label, onClick, disabled, variant, active }: {
+  icon: React.ReactNode; label: string; onClick: () => void;
+  disabled?: boolean; variant?: 'warn' | 'success' | 'danger'; active?: boolean;
+}) {
+  const colors: Record<string, { border: string; color: string; bg: string }> = {
+    default: { border: 'var(--color-border)', color: 'var(--color-text-secondary)', bg: 'transparent' },
+    active:  { border: 'var(--color-accent)', color: 'var(--color-accent)', bg: 'var(--color-accent-dim)' },
+    warn:    { border: 'rgba(245,158,11,0.3)', color: '#f59e0b', bg: 'rgba(245,158,11,0.05)' },
+    success: { border: 'rgba(38,166,65,0.4)', color: '#52be80', bg: 'rgba(38,166,65,0.06)' },
+    danger:  { border: 'rgba(217,63,76,0.4)', color: '#f1948a', bg: 'rgba(217,63,76,0.06)' },
+  };
+  const c = active ? colors.active : colors[variant ?? 'default']!;
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px',
+        borderRadius: 4, border: `1px solid ${c.border}`, background: c.bg, color: c.color,
+        fontSize: 11, fontFamily: 'var(--font-sans)', cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.5 : 1, transition: 'all 0.12s',
+      }}
+    >
+      {icon}{label}
+    </button>
   );
 }
 
 function decisionColor(d: string): string {
   switch (d) {
-    case 'run': return 'text-green-400';
-    case 'skip': return 'text-pink-400';
-    case 'upstream_failed': return 'text-orange-400';
-    default: return 'text-slate-400';
+    case 'run': return '#52be80';
+    case 'skip': return '#bb8fce';
+    case 'upstream_failed': return '#f0b27a';
+    default: return 'var(--color-text-muted)';
   }
 }

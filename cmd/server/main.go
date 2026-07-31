@@ -27,6 +27,7 @@ func main() {
 	workers := flag.Int("workers", 4, "number of local executor workers")
 	dbPath := flag.String("db", "", "SQLite database path (empty = in-memory)")
 	apiKey := flag.String("api-key", os.Getenv("SCHEDULER_API_KEY"), "API key (or SCHEDULER_API_KEY env var)")
+	corsOrigin := flag.String("cors-origin", os.Getenv("CORS_ORIGIN"), "allowed CORS origin (e.g. https://app.example.com; empty = same-origin only)")
 	logFmt := flag.String("log-format", "text", "log format: text|json")
 	flag.Parse()
 
@@ -108,9 +109,11 @@ func main() {
 	gwCfg := gateway.DefaultConfig()
 	gwCfg.Port = *port
 	gwCfg.APIKey = *apiKey
+	gwCfg.CORSOrigin = *corsOrigin
 
 	gw := gateway.NewServerWithConfig(registry, st, xcomSt, bus, sched, pools, q, *dagDir, workerReg, remoteExec, gwCfg)
 	gw.SetLogger(logger.With("component", "gateway"))
+	gw.SetReadyFn(sched.Running)
 
 	// ── Run all components ───────────────────────────────────────────────────
 	g, ctx := errgroup.WithContext(ctx)

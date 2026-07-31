@@ -32,11 +32,12 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		Port:       8080,
-		RateRPS:    100,
-		RateBurst:  200,
-		MaxBodyMB:  1,
-		CORSOrigin: "*",
+		Port:      8080,
+		RateRPS:   100,
+		RateBurst: 200,
+		MaxBodyMB: 1,
+		// CORSOrigin intentionally empty — callers must set it explicitly via
+		// --cors-origin flag or CORS_ORIGIN env var. Empty means same-origin only.
 	}
 }
 
@@ -71,7 +72,7 @@ func NewServer(
 	remoteExec *executor.RemoteExecutor,
 ) *Server {
 	return NewServerWithConfig(registry, st, xcomSt, bus, sched, pools, q, dagDir, workerReg, remoteExec,
-		Config{Port: port, RateRPS: 100, RateBurst: 200, MaxBodyMB: 1, CORSOrigin: "*"})
+		Config{Port: port, RateRPS: 100, RateBurst: 200, MaxBodyMB: 1})
 }
 
 func NewServerWithConfig(
@@ -124,14 +125,16 @@ func (s *Server) router() http.Handler {
 	r.Use(middleware.Recoverer)
 
 	// Security
+	r.Use(securityHeadersMiddleware)
 	r.Use(corsMiddleware(s.cfg.CORSOrigin))
 	if s.cfg.RateRPS > 0 {
 		r.Use(rateLimitMiddleware(s.cfg.RateRPS, s.cfg.RateBurst))
 	}
 
-	// Health probes (unauthenticated, no rate-limit context)
+	// Health probes and observability (unauthenticated)
 	r.Get("/healthz", s.healthz)
 	r.Get("/readyz", s.readyz)
+	r.Get("/metrics", prometheusHandler().ServeHTTP)
 
 	// All API routes require auth + body size cap
 	r.Group(func(r chi.Router) {
@@ -225,8 +228,12 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 }
 
-// healthz returns 200 when the process is alive.
+// healthz returns 200 when the process is alive and the store is reachable.
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
+	if err := s.store.Ping(); err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "db unavailable", "error": err.Error()})
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
@@ -242,12 +249,14 @@ func (s *Server) readyz(w http.ResponseWriter, _ *http.Request) {
 func corsMiddleware(origin string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, X-Request-ID")
-			if r.Method == http.MethodOptions {
-				w.WriteHeader(http.StatusNoContent)
-				return
+			if origin != "" {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, X-Request-ID")
+				if r.Method == http.MethodOptions {
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
 			}
 			next.ServeHTTP(w, r)
 		})

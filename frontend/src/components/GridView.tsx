@@ -13,13 +13,18 @@ interface Props {
   selectedRun?: string;
 }
 
+const RUN_STATE_COLORS: Record<string, { color: string; bg: string }> = {
+  success: { color: '#52be80', bg: 'rgba(38,166,65,0.15)' },
+  failed:  { color: '#f1948a', bg: 'rgba(217,63,76,0.15)' },
+  running: { color: '#00cfff', bg: 'rgba(0,207,255,0.12)' },
+  queued:  { color: '#bb8fce', bg: 'rgba(110,64,201,0.15)' },
+};
+
 export function GridView({ dagId, topoOrder, runs, onCellClick, onRunClick, selectedRun }: Props) {
   const sortedRuns = useMemo(() => [...runs].sort((a, b) =>
     new Date(a.LogicalDate).getTime() - new Date(b.LogicalDate).getTime()
   ), [runs]);
 
-  // Bug 30: polling every 2s for ALL N runs creates N concurrent requests per
-  // interval.  Terminal runs can't change state, so only poll active ones.
   const activeStates = new Set(['running', 'queued']);
   const runQueries = useQueries({
     queries: sortedRuns.map((run) => ({
@@ -44,54 +49,85 @@ export function GridView({ dagId, topoOrder, runs, onCellClick, onRunClick, sele
   }, [runQueries, sortedRuns]);
 
   return (
-    <div className="overflow-auto h-full">
-      <table className="border-collapse text-xs">
+    <div style={{ overflow: 'auto', height: '100%', background: 'var(--color-bg-base)' }}>
+      <table style={{ borderCollapse: 'collapse', fontSize: 11 }}>
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 bg-slate-900 border-r border-slate-700 px-3 py-2 text-slate-400 font-mono text-left min-w-[140px]">
+            <th style={{
+              position: 'sticky', left: 0, zIndex: 10,
+              background: 'var(--color-bg-surface)',
+              borderRight: '1px solid var(--color-border)',
+              borderBottom: '1px solid var(--color-border)',
+              padding: '8px 14px', color: 'var(--color-text-muted)',
+              fontFamily: 'var(--font-mono)', fontWeight: 500,
+              textAlign: 'left', minWidth: 160, fontSize: 10,
+              textTransform: 'uppercase', letterSpacing: '0.06em',
+            }}>
               Task
             </th>
-            {sortedRuns.map((run) => (
-              <th
-                key={run.RunID}
-                onClick={() => onRunClick(run.RunID)}
-                className={`border-l border-slate-700 px-2 py-1 text-center cursor-pointer hover:bg-slate-800 min-w-[60px] ${
-                  selectedRun === run.RunID ? 'bg-sky-900/50' : ''
-                }`}
-              >
-                <div className="font-mono text-slate-400 text-[10px] truncate max-w-[56px]" title={run.RunID}>
-                  {run.RunID.replace('scheduled__', '').replace('manual__', 'M').substring(0, 8)}
-                </div>
-                <div className={`inline-block mt-0.5 px-1 rounded text-[9px] ${runStateClass(run.State)}`}>
-                  {run.State}
-                </div>
-              </th>
-            ))}
+            {sortedRuns.map((run) => {
+              const sc = RUN_STATE_COLORS[run.State] ?? { color: 'var(--color-text-muted)', bg: 'transparent' };
+              const isSelected = selectedRun === run.RunID;
+              return (
+                <th
+                  key={run.RunID}
+                  onClick={() => onRunClick(run.RunID)}
+                  style={{
+                    borderLeft: '1px solid var(--color-border)',
+                    borderBottom: `2px solid ${isSelected ? 'var(--color-accent)' : 'var(--color-border)'}`,
+                    padding: '5px 6px', textAlign: 'center', cursor: 'pointer',
+                    minWidth: 62, background: isSelected ? 'rgba(0,207,255,0.04)' : 'var(--color-bg-surface)',
+                    transition: 'all 0.1s',
+                  }}
+                >
+                  <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-muted)', fontSize: 9.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 56, margin: '0 auto' }} title={run.RunID}>
+                    {run.RunID.replace('scheduled__', '').replace('manual__', 'M').substring(0, 8)}
+                  </div>
+                  <div style={{ display: 'inline-block', marginTop: 3, padding: '1px 5px', borderRadius: 3, fontSize: 9, fontFamily: 'var(--font-mono)', color: sc.color, background: sc.bg, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    {run.State}
+                  </div>
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
-          {topoOrder.map((taskId) => (
-            <tr key={taskId} className="hover:bg-slate-800/30">
-              <td className="sticky left-0 z-10 bg-slate-900 border-r border-t border-slate-700 px-3 py-1.5 font-mono text-slate-300 text-xs">
+          {topoOrder.map((taskId, rowIdx) => (
+            <tr key={taskId}>
+              <td style={{
+                position: 'sticky', left: 0, zIndex: 10,
+                background: rowIdx % 2 === 0 ? 'var(--color-bg-base)' : 'var(--color-bg-surface)',
+                borderRight: '1px solid var(--color-border)',
+                borderTop: '1px solid var(--color-border)',
+                padding: '6px 14px', fontFamily: 'var(--font-mono)',
+                color: 'var(--color-text-secondary)', fontSize: 11, whiteSpace: 'nowrap',
+              }}>
                 {taskId}
               </td>
               {sortedRuns.map((run) => {
                 const s = (taskStatesByRun[run.RunID]?.[taskId] ?? 'none') as TaskState;
+                const hex = STATE_HEX[s] ?? '#2a3a4e';
                 return (
                   <td
                     key={run.RunID}
                     onClick={() => onCellClick(run.RunID, taskId)}
-                    className="border-t border-l border-slate-700 cursor-pointer p-0"
-                    title={s}
+                    title={`${taskId}: ${s}`}
+                    style={{
+                      borderTop: '1px solid var(--color-border)',
+                      borderLeft: '1px solid var(--color-border)',
+                      cursor: 'pointer', padding: 0, textAlign: 'center',
+                      background: rowIdx % 2 === 0 ? 'var(--color-bg-base)' : 'var(--color-bg-surface)',
+                    }}
                   >
-                    <div
-                      className="mx-auto my-1 rounded transition-colors"
-                      style={{
-                        width: 28, height: 28,
-                        backgroundColor: STATE_HEX[s] ?? '#475569',
-                        opacity: s === 'none' ? 0.2 : 1,
-                      }}
-                    />
+                    <div style={{
+                      margin: '5px auto',
+                      width: 24, height: 24,
+                      borderRadius: 3,
+                      background: s === 'none' ? 'transparent' : hex,
+                      border: s === 'none' ? '1px solid var(--color-border)' : 'none',
+                      opacity: s === 'none' ? 0.3 : 0.85,
+                      transition: 'opacity 0.15s',
+                    }} />
                   </td>
                 );
               })}
@@ -101,13 +137,4 @@ export function GridView({ dagId, topoOrder, runs, onCellClick, onRunClick, sele
       </table>
     </div>
   );
-}
-
-function runStateClass(s: string): string {
-  switch (s) {
-    case 'success': return 'bg-green-900 text-green-300';
-    case 'failed': return 'bg-red-900 text-red-300';
-    case 'running': return 'bg-emerald-900 text-emerald-300';
-    default: return 'bg-slate-700 text-slate-300';
-  }
 }

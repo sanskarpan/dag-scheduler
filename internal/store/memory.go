@@ -29,6 +29,8 @@ func NewMemoryStore() *MemoryStore {
 
 func runKey(dagID, runID string) string { return dagID + "/" + runID }
 
+func (m *MemoryStore) Ping() error { return nil }
+
 func (m *MemoryStore) CreateDagRun(_ context.Context, run *DagRun) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

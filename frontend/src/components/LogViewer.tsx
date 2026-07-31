@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
+import { ArrowDown } from 'lucide-react';
 
 interface Props {
   dagId: string;
@@ -14,73 +15,70 @@ export function LogViewer({ dagId, runId, taskId, follow = false }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Load existing logs (only when not in follow mode; SSE already sends them)
-  // Bug 27: when follow=true, the server streams existing logs first via SSE,
-  // so fetching them separately here would cause duplicates.
   useEffect(() => {
     if (follow) return;
-    api.getTaskLogs(dagId, runId, taskId).then((logs) => {
-      setLines(logs ?? []);
-    });
+    api.getTaskLogs(dagId, runId, taskId).then((logs) => { setLines(logs ?? []); });
   }, [dagId, runId, taskId, follow]);
 
-  // SSE streaming when follow=true — server sends existing logs first, then tails.
   useEffect(() => {
     if (!follow) return;
     setLines([]);
     const url = `/api/v1/dags/${dagId}/runs/${runId}/tasks/${taskId}/logs?follow=true`;
     const es = new EventSource(url);
-    es.onmessage = (e) => {
-      setLines((prev) => [...prev, e.data as string]);
-    };
+    es.onmessage = (e) => { setLines((prev) => [...prev, e.data as string]); };
     es.addEventListener('done', () => es.close());
     return () => es.close();
   }, [dagId, runId, taskId, follow]);
 
-  // Auto-scroll
   useEffect(() => {
-    if (autoScroll) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
+    if (autoScroll) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [lines, autoScroll]);
 
   function onScroll() {
     const el = containerRef.current;
     if (!el) return;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 50;
-    setAutoScroll(atBottom);
+    setAutoScroll(el.scrollHeight - el.scrollTop - el.clientHeight < 50);
   }
 
   return (
-    <div className="flex flex-col h-full bg-slate-950 font-mono text-xs">
-      <div className="flex items-center justify-between px-3 py-2 bg-slate-900 border-b border-slate-700">
-        <span className="text-slate-400">
-          {dagId}/{runId}/{taskId} · {lines.length} lines
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#050810', fontFamily: 'var(--font-mono)' }}>
+      {/* Toolbar */}
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        padding: '5px 10px', borderBottom: '1px solid var(--color-border)',
+        background: 'var(--color-bg-elevated)', flexShrink: 0,
+      }}>
+        <span style={{ fontSize: 10, color: 'var(--color-text-muted)' }}>
+          {taskId} · <span style={{ color: 'var(--color-text-secondary)' }}>{lines.length} lines</span>
         </span>
-        <div className="flex gap-2">
-          {!autoScroll && (
-            <button
-              onClick={() => {
-                setAutoScroll(true);
-                bottomRef.current?.scrollIntoView();
-              }}
-              className="text-xs px-2 py-0.5 bg-sky-800 text-sky-200 rounded"
-            >
-              ↓ Follow
-            </button>
-          )}
-        </div>
+        {!autoScroll && (
+          <button
+            onClick={() => { setAutoScroll(true); bottomRef.current?.scrollIntoView(); }}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 3, fontSize: 10, padding: '2px 7px',
+              background: 'var(--color-accent-dim)', border: '1px solid var(--color-accent)',
+              color: 'var(--color-accent)', borderRadius: 3, cursor: 'pointer',
+            }}
+          >
+            <ArrowDown size={10} /> Follow
+          </button>
+        )}
       </div>
+
+      {/* Log lines */}
       <div
         ref={containerRef}
         onScroll={onScroll}
-        className="flex-1 overflow-y-auto p-3 space-y-0.5"
+        style={{ flex: 1, overflowY: 'auto', padding: '8px 10px' }}
       >
         {lines.length === 0 && (
-          <div className="text-slate-600 italic">No logs yet...</div>
+          <div style={{ fontSize: 11, color: 'var(--color-text-muted)', fontStyle: 'italic' }}>No logs yet...</div>
         )}
         {lines.map((line, i) => (
-          <div key={i} className="text-slate-300 leading-5 whitespace-pre-wrap break-all">
+          <div key={i} style={{ fontSize: 11, lineHeight: 1.6, color: '#b0c4de', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+            <span style={{ color: 'var(--color-text-muted)', marginRight: 10, userSelect: 'none', minWidth: 28, display: 'inline-block', textAlign: 'right' }}>
+              {i + 1}
+            </span>
             {line}
           </div>
         ))}

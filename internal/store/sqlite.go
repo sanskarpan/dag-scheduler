@@ -39,9 +39,17 @@ func NewSQLiteStore(path string) (*SQLiteStore, error) {
 
 func (s *SQLiteStore) Close() error { return s.db.Close() }
 
-func (s *SQLiteStore) migrate() error {
-	schema := `
-CREATE TABLE IF NOT EXISTS dag_runs (
+func (s *SQLiteStore) Ping() error { return s.db.Ping() }
+
+// schemaVersion is incremented whenever a new migration is added.
+// PRAGMA user_version stores this value in the database file header.
+const schemaVersion = 2
+
+// migrations is an ordered list of SQL DDL statements, one per schema version.
+// Index i applies when upgrading from version i to version i+1.
+var migrations = []string{
+	// v0 → v1: initial schema
+	`CREATE TABLE IF NOT EXISTS dag_runs (
     dag_id       TEXT NOT NULL,
     run_id       TEXT NOT NULL,
     logical_date TEXT NOT NULL,
@@ -52,7 +60,6 @@ CREATE TABLE IF NOT EXISTS dag_runs (
     conf         TEXT,
     PRIMARY KEY (dag_id, run_id)
 );
-
 CREATE TABLE IF NOT EXISTS task_instances (
     dag_id            TEXT NOT NULL,
     run_id            TEXT NOT NULL,
@@ -75,11 +82,9 @@ CREATE TABLE IF NOT EXISTS task_instances (
     reason            TEXT,
     PRIMARY KEY (dag_id, run_id, task_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_ti_state ON task_instances(state);
 CREATE INDEX IF NOT EXISTS idx_ti_next_retry ON task_instances(next_retry_at);
 CREATE INDEX IF NOT EXISTS idx_runs_dag_state ON dag_runs(dag_id, state);
-
 CREATE TABLE IF NOT EXISTS task_logs (
     dag_id  TEXT NOT NULL,
     run_id  TEXT NOT NULL,
@@ -88,7 +93,6 @@ CREATE TABLE IF NOT EXISTS task_logs (
     line    TEXT NOT NULL,
     PRIMARY KEY (dag_id, run_id, task_id, seq)
 );
-
 CREATE TABLE IF NOT EXISTS dead_letter (
     dag_id     TEXT NOT NULL,
     run_id     TEXT NOT NULL,
@@ -97,9 +101,37 @@ CREATE TABLE IF NOT EXISTS dead_letter (
     reason     TEXT NOT NULL,
     pushed_at  TEXT NOT NULL,
     PRIMARY KEY (dag_id, run_id, task_id)
-);`
-	_, err := s.db.Exec(schema)
-	return err
+);`,
+	// v1 → v2: add worker_id column to task_instances
+	`ALTER TABLE task_instances ADD COLUMN worker_id TEXT NOT NULL DEFAULT '';`,
+}
+
+func (s *SQLiteStore) migrate() error {
+	var currentVersion int
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&currentVersion); err != nil {
+		return fmt.Errorf("read schema version: %w", err)
+	}
+
+	for v := currentVersion; v < schemaVersion; v++ {
+		tx, err := s.db.Begin()
+		if err != nil {
+			return fmt.Errorf("begin migration v%d: %w", v+1, err)
+		}
+		if _, err := tx.Exec(migrations[v]); err != nil {
+			tx.Rollback() //nolint:errcheck
+			return fmt.Errorf("apply migration v%d: %w", v+1, err)
+		}
+		// PRAGMA user_version cannot be set inside a transaction with a bound
+		// parameter, so we use a formatted string (safe: v is an int literal).
+		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v+1)); err != nil {
+			tx.Rollback() //nolint:errcheck
+			return fmt.Errorf("bump schema version to %d: %w", v+1, err)
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("commit migration v%d: %w", v+1, err)
+		}
+	}
+	return nil
 }
 
 // ── DagRun ────────────────────────────────────────────────────────────────────
@@ -561,7 +593,7 @@ func scanTI(row *sql.Row) (*TaskInstance, error) {
 		&queuedStr, &startStr, &endStr, &ti.Duration,
 		&retryStr, &ti.MaxRetries,
 		&retryDelaySec, &retryBackoff, &retryBackoffMaxSec, &execTimeout,
-		&reason,
+		&reason, &ti.WorkerID,
 	)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("task instance not found")
@@ -595,7 +627,7 @@ func scanTIs(rows *sql.Rows) ([]*TaskInstance, error) {
 			&queuedStr, &startStr, &endStr, &ti.Duration,
 			&retryStr, &ti.MaxRetries,
 			&retryDelaySec, &retryBackoff, &retryBackoffMaxSec, &execTimeout,
-			&reason,
+			&reason, &ti.WorkerID,
 		); err != nil {
 			return nil, err
 		}

@@ -636,8 +636,23 @@ func TestHTTP_RequestIDGeneratedWhenAbsent(t *testing.T) {
 // ── CORS ──────────────────────────────────────────────────────────────────────
 
 func TestHTTP_CORSPreflight(t *testing.T) {
-	h := newAPIHarness(t)
-	req, _ := http.NewRequest(http.MethodOptions, h.url("/api/v1/dags"), nil)
+	// Use a server explicitly configured with CORS enabled.
+	bus := events.NewBus()
+	registry := dag.NewRegistry()
+	st := store.NewMemoryStore()
+	xcomSt := xcom.NewMemoryXCom(bus)
+	pools := scheduler.NewPoolManager(map[string]int{"default": 8}, bus)
+	q := queue.NewTaskQueue(bus)
+	sched := scheduler.New(registry, st, q, pools, bus, scheduler.DefaultConfig())
+	workerReg := executor.NewWorkerRegistry(bus)
+	remoteExec := executor.NewRemoteExecutor(workerReg, q, st, xcomSt, pools, bus)
+	cfg := gateway.DefaultConfig()
+	cfg.CORSOrigin = "http://localhost:3000"
+	srv := gateway.NewServerWithConfig(registry, st, xcomSt, bus, sched, pools, q, t.TempDir(), workerReg, remoteExec, cfg)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	req, _ := http.NewRequest(http.MethodOptions, ts.URL+"/api/v1/dags", nil)
 	req.Header.Set("Origin", "http://localhost:3000")
 	req.Header.Set("Access-Control-Request-Method", "GET")
 	resp, err := http.DefaultClient.Do(req)

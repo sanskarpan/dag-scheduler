@@ -47,7 +47,7 @@ export function DagCanvas({ dagId, runId, onNodeClick }: Props) {
       id: `${e.source}->${e.target}`,
       source: e.source,
       target: e.target,
-      style: { stroke: '#475569', strokeWidth: 2 },
+      style: { stroke: '#1e2a3a', strokeWidth: 1.5 },
     }));
     try {
       const laid = getLayoutedElements(rfNodes, rfEdges, direction);
@@ -74,7 +74,7 @@ export function DagCanvas({ dagId, runId, onNodeClick }: Props) {
         animated: taskStates[e.source]?.state === 'running',
         style: {
           ...e.style,
-          stroke: taskStates[e.source]?.state === 'skipped' ? '#64748b' : '#475569',
+          stroke: taskStates[e.source]?.state === 'skipped' ? '#2a3a4e' : taskStates[e.source]?.state === 'running' ? '#00cfff' : '#1e2a3a',
           strokeDasharray: taskStates[e.source]?.state === 'skipped' ? '6 4' : undefined,
         },
       })),
@@ -86,13 +86,17 @@ export function DagCanvas({ dagId, runId, onNodeClick }: Props) {
   }, [onNodeClick]);
 
   return (
-    <div data-testid="dag-canvas" className="h-full w-full relative">
-      <div className="absolute top-2 right-2 z-10 flex gap-2">
+    <div data-testid="dag-canvas" style={{ height: '100%', width: '100%', position: 'relative', background: 'var(--color-bg-base)' }}>
+      <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }}>
         <button
           onClick={() => setDirection((d) => d === 'LR' ? 'TB' : 'LR')}
-          className="px-2 py-1 text-xs bg-slate-700 text-slate-200 rounded hover:bg-slate-600"
+          style={{
+            padding: '4px 10px', borderRadius: 4, border: '1px solid var(--color-border)',
+            background: 'var(--color-bg-elevated)', color: 'var(--color-text-secondary)',
+            fontSize: 10, fontFamily: 'var(--font-mono)', cursor: 'pointer',
+          }}
         >
-          {direction === 'LR' ? 'TB' : 'LR'}
+          {direction === 'LR' ? 'LR' : 'TB'}
         </button>
       </div>
       <ReactFlow
@@ -104,13 +108,12 @@ export function DagCanvas({ dagId, runId, onNodeClick }: Props) {
         onNodeClick={handleNodeClick}
         fitView
         proOptions={{ hideAttribution: false }}
-        className="bg-slate-900"
+        style={{ background: 'var(--color-bg-base)' }}
       >
-        <Background color="#1e293b" gap={20} />
-        <Controls className="!bg-slate-800 !border-slate-700" />
+        <Background color="#1e2a3a" gap={24} size={1} />
+        <Controls />
         <MiniMap
-          nodeColor={(n) => STATE_HEX[(n.data as TaskNodeData).state] ?? '#475569'}
-          className="!bg-slate-800 !border-slate-700"
+          nodeColor={(n) => STATE_HEX[(n.data as TaskNodeData).state] ?? '#2a3a4e'}
         />
       </ReactFlow>
     </div>

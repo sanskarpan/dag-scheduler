@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
+import { CheckCircle, XCircle, Info, X } from 'lucide-react';
 
 type ToastLevel = 'success' | 'error' | 'info';
 
@@ -28,14 +29,15 @@ export function toast(msg: string, level: ToastLevel = 'info') {
   useToast.getState().add(msg, level);
 }
 
-const COLOURS: Record<ToastLevel, string> = {
-  success: 'bg-emerald-700 border-emerald-500',
-  error: 'bg-red-800 border-red-500',
-  info: 'bg-slate-700 border-slate-500',
+const TOAST_STYLES: Record<ToastLevel, { border: string; bg: string; color: string; Icon: React.ElementType }> = {
+  success: { border: 'rgba(38,166,65,0.4)',  bg: 'rgba(38,166,65,0.08)',  color: '#52be80', Icon: CheckCircle },
+  error:   { border: 'rgba(217,63,76,0.4)',  bg: 'rgba(217,63,76,0.08)',  color: '#f1948a', Icon: XCircle },
+  info:    { border: 'var(--color-border)',   bg: 'var(--color-bg-elevated)', color: 'var(--color-text-secondary)', Icon: Info },
 };
 
 function ToastItem({ id, msg, level }: ToastMsg) {
   const remove = useToast((s) => s.remove);
+  const s = TOAST_STYLES[level];
 
   useEffect(() => {
     const t = setTimeout(() => remove(id), 4000);
@@ -44,16 +46,23 @@ function ToastItem({ id, msg, level }: ToastMsg) {
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 rounded border text-sm text-white shadow-lg ${COLOURS[level]}`}
+      className="fade-up"
       role="alert"
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: 10,
+        padding: '10px 14px', borderRadius: 5,
+        border: `1px solid ${s.border}`, background: s.bg,
+        boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+      }}
     >
-      <span className="flex-1">{msg}</span>
+      <s.Icon size={14} color={s.color} style={{ flexShrink: 0, marginTop: 1 }} />
+      <span style={{ flex: 1, fontSize: 12, color: 'var(--color-text-primary)', lineHeight: 1.5 }}>{msg}</span>
       <button
-        className="text-white/60 hover:text-white ml-2 leading-none"
         onClick={() => remove(id)}
         aria-label="dismiss"
+        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: 0, display: 'flex', alignItems: 'center', flexShrink: 0 }}
       >
-        ×
+        <X size={13} />
       </button>
     </div>
   );
@@ -61,16 +70,19 @@ function ToastItem({ id, msg, level }: ToastMsg) {
 
 export function ToastContainer() {
   const toasts = useToast((s) => s.toasts);
-  // Use local state to force a re-render when toasts change (zustand already handles it)
   const [, forceRender] = useState(0);
   useEffect(() => { forceRender((n) => n + 1); }, [toasts]);
 
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+    <div style={{
+      position: 'fixed', bottom: 16, right: 16, zIndex: 100,
+      display: 'flex', flexDirection: 'column', gap: 6,
+      maxWidth: 340, width: '100%', pointerEvents: 'none',
+    }}>
       {toasts.map((t) => (
-        <div key={t.id} className="pointer-events-auto">
+        <div key={t.id} style={{ pointerEvents: 'auto' }}>
           <ToastItem {...t} />
         </div>
       ))}

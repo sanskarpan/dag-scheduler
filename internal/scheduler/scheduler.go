@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"sync/atomic"
 	"time"
 
 	"dag-scheduler/internal/dag"
@@ -36,7 +37,12 @@ type Scheduler struct {
 	pools    *PoolManager
 	bus      *events.Bus
 	cfg      Config
+	running  atomic.Bool
 }
+
+// Running reports whether the scheduler has completed at least one tick.
+// Used by the gateway /readyz probe.
+func (s *Scheduler) Running() bool { return s.running.Load() }
 
 func New(
 	registry *dag.Registry,
@@ -67,6 +73,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			if err := s.tick(ctx); err != nil {
 				s.bus.Publish(events.Event{Type: events.EvtSchedulerError, Extra: map[string]any{"err": err.Error()}})
 			}
+			s.running.Store(true)
 		}
 	}
 }

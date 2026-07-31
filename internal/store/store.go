@@ -9,6 +9,9 @@ import (
 )
 
 type MetadataStore interface {
+	// Ping verifies the store is reachable and healthy.
+	Ping() error
+
 	CreateDagRun(ctx context.Context, run *DagRun) error
 	GetDagRun(ctx context.Context, dagID, runID string) (*DagRun, error)
 	ListActiveDagRuns(ctx context.Context) ([]*DagRun, error)

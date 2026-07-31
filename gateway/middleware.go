@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"crypto/subtle"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -28,7 +29,7 @@ func authMiddleware(apiKey string) func(http.Handler) http.Handler {
 				}
 			}
 
-			if key != apiKey {
+			if subtle.ConstantTimeCompare([]byte(key), []byte(apiKey)) != 1 {
 				writeError(w, http.StatusUnauthorized, "missing or invalid API key")
 				return
 			}
@@ -117,23 +118,39 @@ func requestIDMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// slogMiddleware logs each request using the structured logger.
+// slogMiddleware logs each request and records Prometheus metrics.
 func slogMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			rw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 			next.ServeHTTP(rw, r)
+			elapsed := time.Since(start)
 			logger.Info("http",
 				"method", r.Method,
 				"path", r.URL.Path,
 				"status", rw.status,
-				"duration_ms", time.Since(start).Milliseconds(),
+				"duration_ms", elapsed.Milliseconds(),
 				"request_id", requestIDFromContext(r.Context()),
 				"remote", r.RemoteAddr,
 			)
+			// Prometheus instrumentation (skipped for the /metrics endpoint itself)
+			if r.URL.Path != "/metrics" {
+				recordHTTPMetrics(r.Method, r.URL.Path, rw.status, elapsed)
+			}
 		})
 	}
+}
+
+// securityHeadersMiddleware sets standard HTTP security headers on every response.
+func securityHeadersMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+		next.ServeHTTP(w, r)
+	})
 }
 
 type statusWriter struct {

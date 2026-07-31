@@ -1,17 +1,17 @@
 import type { TaskState } from '../api/types';
 
 export const STATE_HEX: Record<TaskState, string> = {
-  none: '#475569',
-  scheduled: '#0ea5e9',
-  queued: '#6366f1',
-  running: '#10b981',
-  success: '#22c55e',
-  failed: '#ef4444',
-  upstream_failed: '#f97316',
-  skipped: '#ec4899',
-  up_for_retry: '#f59e0b',
-  up_for_reschedule: '#14b8a6',
-  deferred: '#8b5cf6',
+  none:              '#2a3a4e',
+  scheduled:         '#1a5276',
+  queued:            '#6e40c9',
+  running:           '#00cfff',
+  success:           '#26a641',
+  failed:            '#d93f4c',
+  upstream_failed:   '#db6d28',
+  skipped:           '#546e7a',
+  up_for_retry:      '#d4ac0d',
+  up_for_reschedule: '#1abc9c',
+  deferred:          '#8e44ad',
 };
 
 export function formatDuration(ns: number): string {

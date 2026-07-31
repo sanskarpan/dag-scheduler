@@ -1,1 +1,137 @@
 @import "tailwindcss";
+
+@theme {
+  --color-bg-base: #07090d;
+  --color-bg-surface: #0c1018;
+  --color-bg-elevated: #121826;
+  --color-bg-overlay: #182030;
+  --color-border: #1e2a3a;
+  --color-border-muted: #0f1924;
+  --color-text-primary: #dde4ef;
+  --color-text-secondary: #6b7f96;
+  --color-text-muted: #394759;
+  --color-accent: #00cfff;
+  --color-accent-dim: #001e2e;
+  --color-accent-hover: #33daff;
+
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e2a3a;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2a3a4e;
+}
+
+/* Running state pulse animation */
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(0, 207, 255, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(0, 207, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 207, 255, 0); }
+}
+
+@keyframes status-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+@keyframes slide-in {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
+}
+
+.animate-status-blink {
+  animation: status-blink 1.4s ease-in-out infinite;
+}
+
+.drawer-enter {
+  animation: slide-in 0.2s ease-out forwards;
+}
+
+.fade-up {
+  animation: fade-up 0.2s ease-out forwards;
+}
+
+/* React Flow overrides */
+.react-flow__attribution {
+  background: transparent !important;
+}
+.react-flow__attribution a {
+  color: #394759 !important;
+}
+.react-flow__controls {
+  background: #0c1018 !important;
+  border: 1px solid #1e2a3a !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+.react-flow__controls button {
+  background: #0c1018 !important;
+  border-bottom: 1px solid #1e2a3a !important;
+  color: #6b7f96 !important;
+  fill: #6b7f96 !important;
+}
+.react-flow__controls button:hover {
+  background: #121826 !important;
+  color: #dde4ef !important;
+  fill: #dde4ef !important;
+}
+.react-flow__minimap {
+  background: #0c1018 !important;
+  border: 1px solid #1e2a3a !important;
+  border-radius: 4px !important;
+}
+.react-flow__minimap-mask {
+  fill: rgba(0, 207, 255, 0.05) !important;
+}
+.react-flow__edge-path {
+  stroke-width: 1.5;
+}
+.react-flow__handle {
+  background: #1e2a3a !important;
+  border: 1px solid #2a3a4e !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 2px !important;
+}
+.react-flow__handle.connectable {
+  cursor: crosshair;
+}

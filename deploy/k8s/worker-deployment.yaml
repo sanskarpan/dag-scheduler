@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dag-scheduler-worker
+  namespace: dag-scheduler
+  labels:
+    app: dag-scheduler-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dag-scheduler-worker
+  template:
+    metadata:
+      labels:
+        app: dag-scheduler-worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: worker
+          image: ghcr.io/sanskarpan/dag-scheduler-worker:latest
+          env:
+            - name: SCHEDULER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dag-scheduler-secrets
+                  key: api-key
+                  optional: true
+          args:
+            - --server=http://dag-scheduler-server:80
+          resources:
+            requests:
+              cpu: 250m
+              memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

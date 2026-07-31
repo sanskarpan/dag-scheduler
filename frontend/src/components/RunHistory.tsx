@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useRuns } from '../api/queries';
 import type { RunState } from '../api/types';
 
@@ -7,43 +8,78 @@ interface Props {
   selected?: string;
 }
 
-const RUN_STATE_COLORS: Record<RunState, string> = {
-  queued: 'bg-indigo-900 text-indigo-300',
-  running: 'bg-emerald-900 text-emerald-300',
-  success: 'bg-green-900 text-green-300',
-  failed: 'bg-red-900 text-red-300',
+const STATE_DOT: Record<RunState, string> = {
+  queued:  '#6e40c9',
+  running: '#00cfff',
+  success: '#26a641',
+  failed:  '#d93f4c',
 };
 
 export function RunHistory({ dagId, onSelect, selected }: Props) {
   const { data: runs = [] } = useRuns(dagId);
+  const list = [...(runs as Record<string, unknown>[])].reverse();
+
+  if (list.length === 0) {
+    return (
+      <div style={{ padding: '12px 14px', fontSize: 11, color: 'var(--color-text-muted)' }}>
+        No runs yet
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-1 p-2 flex-1 overflow-y-auto">
-      {[...(runs as Record<string, unknown>[])].reverse().map((run) => (
-        <button
+    <div style={{ padding: '4px 8px' }}>
+      {list.map((run) => (
+        <RunItem
           key={run['RunID'] as string}
-          data-testid="run-item"
-          onClick={() => onSelect(run['RunID'] as string)}
-          className={`text-left px-3 py-2 rounded-lg text-xs transition-colors ${
-            selected === (run['RunID'] as string)
-              ? 'bg-sky-900 border border-sky-600'
-              : 'bg-slate-800 hover:bg-slate-700'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-slate-300 truncate flex-1">{run['RunID'] as string}</span>
-            <span className={`px-1.5 py-0.5 rounded text-[10px] flex-shrink-0 ${RUN_STATE_COLORS[run['State'] as RunState] ?? 'bg-slate-700 text-slate-300'}`}>
-              {run['State'] as string}
-            </span>
-          </div>
-          <div className="text-slate-500 mt-0.5">
-            {new Date(run['LogicalDate'] as string).toLocaleString()}
-          </div>
-        </button>
+          run={run}
+          selected={selected === (run['RunID'] as string)}
+          onSelect={onSelect}
+        />
       ))}
-      {runs.length === 0 && (
-        <div className="text-slate-500 text-xs p-2">No runs yet</div>
-      )}
     </div>
+  );
+}
+
+function RunItem({ run, selected, onSelect }: { run: Record<string, unknown>; selected: boolean; onSelect: (id: string) => void }) {
+  const [hovered, setHovered] = useState(false);
+  const runId = run['RunID'] as string;
+  const state = run['State'] as RunState;
+  const date = new Date(run['LogicalDate'] as string);
+  const dot = STATE_DOT[state] ?? '#2a3a4e';
+  const isRunning = state === 'running';
+
+  const shortId = runId.replace(/^(scheduled__|manual__)/, '').substring(0, 10);
+
+  return (
+    <button
+      data-testid="run-item"
+      onClick={() => onSelect(runId)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        display: 'block', width: '100%', textAlign: 'left',
+        padding: '7px 10px', borderRadius: 4, border: 'none', cursor: 'pointer', marginBottom: 2,
+        background: selected ? 'var(--color-accent-dim)' : hovered ? 'rgba(255,255,255,0.025)' : 'transparent',
+        borderLeft: selected ? '2px solid var(--color-accent)' : `2px solid ${dot}`,
+        transition: 'all 0.1s',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+        <div style={{
+          width: 6, height: 6, borderRadius: '50%', background: dot, flexShrink: 0,
+          ...(isRunning ? { animation: 'status-blink 1.4s ease-in-out infinite' } : {}),
+        }} />
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: selected ? 'var(--color-accent)' : 'var(--color-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+          {shortId}
+        </span>
+        <span style={{ fontSize: 9.5, fontFamily: 'var(--font-mono)', color: dot, flexShrink: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          {state}
+        </span>
+      </div>
+      <div style={{ fontSize: 10, color: 'var(--color-text-muted)', paddingLeft: 12 }}>
+        {date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} {date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+      </div>
+    </button>
   );
 }

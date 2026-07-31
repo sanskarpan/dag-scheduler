@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dag-scheduler-server
+  namespace: dag-scheduler
+  labels:
+    app: dag-scheduler-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dag-scheduler-server
+  template:
+    metadata:
+      labels:
+        app: dag-scheduler-server
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: server
+          image: ghcr.io/sanskarpan/dag-scheduler-server:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SCHEDULER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dag-scheduler-secrets
+                  key: api-key
+                  optional: true
+            - name: CORS_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: dag-scheduler-config
+                  key: cors-origin
+                  optional: true
+          args:
+            - --db=/data/scheduler.db
+            - --dag-dir=/dags
+            - --log-format=json
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: dags
+              mountPath: /dags
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: dag-scheduler-data
+        - name: dags
+          configMap:
+            name: dag-scheduler-dags
+            optional: true

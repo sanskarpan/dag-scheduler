@@ -1,68 +1,118 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { clsx } from 'clsx';
 import {
   Terminal, Globe, Code2, Eye, GitBranch, Circle, HelpCircle,
 } from 'lucide-react';
 import type { TaskNodeData } from '../api/types';
 import { formatDuration } from '../lib/format';
 
-const STATE_STYLES: Record<string, { bg: string; border: string; text: string }> = {
-  none:              { bg: 'bg-slate-800',   border: 'border-slate-600',   text: 'text-slate-300' },
-  scheduled:         { bg: 'bg-sky-900',     border: 'border-sky-500',     text: 'text-sky-200' },
-  queued:            { bg: 'bg-indigo-900',  border: 'border-indigo-500',  text: 'text-indigo-200' },
-  running:           { bg: 'bg-emerald-900', border: 'border-emerald-400', text: 'text-emerald-100' },
-  success:           { bg: 'bg-green-900',   border: 'border-green-500',   text: 'text-green-100' },
-  failed:            { bg: 'bg-red-900',     border: 'border-red-500',     text: 'text-red-100' },
-  upstream_failed:   { bg: 'bg-orange-900',  border: 'border-orange-500',  text: 'text-orange-100' },
-  skipped:           { bg: 'bg-pink-900',    border: 'border-pink-600',    text: 'text-pink-200' },
-  up_for_retry:      { bg: 'bg-amber-900',   border: 'border-amber-500',   text: 'text-amber-100' },
-  up_for_reschedule: { bg: 'bg-teal-900',    border: 'border-teal-500',    text: 'text-teal-100' },
-  deferred:          { bg: 'bg-violet-900',  border: 'border-violet-500',  text: 'text-violet-100' },
+const STATE_COLORS: Record<string, { border: string; text: string; dot: string; bg: string }> = {
+  none:              { bg: '#0d1320', border: '#1e2a3a', text: '#6b7f96', dot: '#2a3a4e' },
+  scheduled:         { bg: '#0d1a26', border: '#1a5276', text: '#5dade2', dot: '#1a5276' },
+  queued:            { bg: '#130d20', border: '#4a235a', text: '#bb8fce', dot: '#4a235a' },
+  running:           { bg: '#001e2e', border: '#00cfff', text: '#00cfff', dot: '#00cfff' },
+  success:           { bg: '#0d1f14', border: '#1a6e30', text: '#52be80', dot: '#26a641' },
+  failed:            { bg: '#200d0d', border: '#7b241c', text: '#f1948a', dot: '#d93f4c' },
+  upstream_failed:   { bg: '#1f1508', border: '#873600', text: '#f0b27a', dot: '#db6d28' },
+  skipped:           { bg: '#111820', border: '#2e4057', text: '#7f8c8d', dot: '#546e7a' },
+  up_for_retry:      { bg: '#1f1a08', border: '#7d6608', text: '#f7dc6f', dot: '#d4ac0d' },
+  up_for_reschedule: { bg: '#0d1f1e', border: '#148f77', text: '#76d7c4', dot: '#1abc9c' },
+  deferred:          { bg: '#150d20', border: '#6c3483', text: '#c39bd3', dot: '#8e44ad' },
 };
 
 function OperatorIcon({ type }: { type: string }) {
-  const cls = 'w-3.5 h-3.5 flex-shrink-0';
+  const sz = 12;
   switch (type) {
-    case 'shell':   return <Terminal className={cls} />;
-    case 'http':    return <Globe className={cls} />;
-    case 'python':  return <Code2 className={cls} />;
-    case 'sensor':  return <Eye className={cls} />;
-    case 'branch':  return <GitBranch className={cls} />;
-    case 'noop':    return <Circle className={cls} />;
-    default:        return <HelpCircle className={cls} />;
+    case 'shell':   return <Terminal size={sz} />;
+    case 'http':    return <Globe size={sz} />;
+    case 'python':  return <Code2 size={sz} />;
+    case 'sensor':  return <Eye size={sz} />;
+    case 'branch':  return <GitBranch size={sz} />;
+    case 'noop':    return <Circle size={sz} />;
+    default:        return <HelpCircle size={sz} />;
   }
 }
 
 export function TaskNode({ data, selected }: NodeProps) {
-  const nodeData = data as TaskNodeData;
-  const s = STATE_STYLES[nodeData.state] ?? STATE_STYLES['none']!;
+  const d = data as TaskNodeData;
+  const c = STATE_COLORS[d.state] ?? STATE_COLORS['none']!;
+  const isRunning = d.state === 'running';
+
   return (
     <div
-      className={clsx(
-        'rounded-lg border-2 px-3 py-2 w-[200px] cursor-pointer',
-        s.bg, s.border,
-        selected && 'ring-2 ring-white ring-offset-1 ring-offset-slate-900',
-        nodeData.state === 'running' && 'animate-pulse',
-      )}
+      style={{
+        width: 188,
+        background: c.bg,
+        border: `1px solid ${c.border}`,
+        borderRadius: 5,
+        padding: '8px 10px',
+        cursor: 'pointer',
+        boxShadow: selected
+          ? `0 0 0 1px var(--color-accent), 0 0 12px rgba(0,207,255,0.15)`
+          : isRunning
+            ? `0 0 8px rgba(0,207,255,0.2)`
+            : 'none',
+        transition: 'box-shadow 0.15s',
+        position: 'relative',
+        overflow: 'hidden',
+      }}
     >
-      <Handle type="target" position={Position.Left} className="!bg-slate-400 !w-2 !h-2" />
-      <div className="flex items-center gap-1.5 min-w-0">
-        <OperatorIcon type={nodeData.operator} />
-        <span className={clsx('font-mono text-sm truncate font-medium', s.text)}>{nodeData.taskId}</span>
-      </div>
-      <div className="flex items-center justify-between mt-1 text-[10px]">
-        <span className={clsx(s.text, 'opacity-80')}>{nodeData.state}</span>
-        {nodeData.tryNumber > 0 && (
-          <span className="text-amber-400">try {nodeData.tryNumber}/{nodeData.maxRetries}</span>
-        )}
-        {nodeData.duration != null && nodeData.duration > 0 && (
-          <span className="text-slate-400">{formatDuration(nodeData.duration)}</span>
-        )}
-      </div>
-      {nodeData.triggerRule && nodeData.triggerRule !== 'all_success' && (
-        <div className="mt-0.5 text-[9px] text-slate-400 font-mono truncate">{nodeData.triggerRule}</div>
+      {/* Running animated top stripe */}
+      {isRunning && (
+        <div style={{
+          position: 'absolute', top: 0, left: 0, right: 0, height: 2,
+          background: 'var(--color-accent)',
+          animation: 'status-blink 1.4s ease-in-out infinite',
+        }} />
       )}
-      <Handle type="source" position={Position.Right} className="!bg-slate-400 !w-2 !h-2" />
+
+      <Handle type="target" position={Position.Left} style={{ background: '#1e2a3a', border: '1px solid #2a3a4e', width: 8, height: 8, borderRadius: 2 }} />
+
+      {/* Header: icon + task name */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
+        <span style={{ color: c.text, flexShrink: 0, opacity: 0.8 }}>
+          <OperatorIcon type={d.operator} />
+        </span>
+        <span style={{
+          fontFamily: 'var(--font-mono)', fontSize: 11.5, fontWeight: 600,
+          color: c.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1,
+        }}>
+          {d.taskId}
+        </span>
+      </div>
+
+      {/* State row */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <div style={{
+            width: 6, height: 6, borderRadius: '50%', background: c.dot, flexShrink: 0,
+            ...(isRunning ? { animation: 'status-blink 1.4s ease-in-out infinite' } : {}),
+          }} />
+          <span style={{ fontSize: 10, color: c.text, fontFamily: 'var(--font-mono)', opacity: 0.9 }}>
+            {d.state.replace(/_/g, ' ')}
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          {d.tryNumber > 0 && (
+            <span style={{ fontSize: 9, color: '#d4ac0d', fontFamily: 'var(--font-mono)' }}>
+              {d.tryNumber}/{d.maxRetries}
+            </span>
+          )}
+          {d.duration != null && d.duration > 0 && (
+            <span style={{ fontSize: 9, color: 'var(--color-text-muted)', fontFamily: 'var(--font-mono)' }}>
+              {formatDuration(d.duration)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Trigger rule (non-default) */}
+      {d.triggerRule && d.triggerRule !== 'all_success' && (
+        <div style={{ marginTop: 4, fontSize: 9, color: 'var(--color-text-muted)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {d.triggerRule}
+        </div>
+      )}
+
+      <Handle type="source" position={Position.Right} style={{ background: '#1e2a3a', border: '1px solid #2a3a4e', width: 8, height: 8, borderRadius: 2 }} />
     </div>
   );
 }
