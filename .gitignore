@@ -1,5 +1,7 @@
 # Go
 bin/
+/server
+/worker
 *.exe
 *.test
 *.out
